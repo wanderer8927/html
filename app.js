@@ -14,6 +14,7 @@ async function init() {
   open.onupgradeneeded = () => open.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
   db = await req(open);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  await renameIndexFiles();
   await render();
 }
 
@@ -47,18 +48,45 @@ function decode(buf) {
   catch { return new TextDecoder().decode(buf); }
 }
 
+// GitHub 등에서 받은 index.html은 파일 이름 대신 <title>로 구분
+const isIndex = n => /^index([ _-]*\(?\d+\)?)?\.html?$/i.test(n);
+const titleOf = html => new DOMParser().parseFromString(html, 'text/html').title.trim();
+function unique(name, all) {
+  let out = name;
+  for (let n = 2; all.some(r => r.name === out); n++) out = `${name} ${n}`;
+  return out;
+}
+
+// 이미 index.html로 저장된 항목의 이름 바꾸기 (입력 내용은 그대로)
+async function renameIndexFiles() {
+  const all = await load();
+  for (const rec of all) {
+    const title = isIndex(rec.name) && titleOf(rec.html);
+    if (!title) continue;
+    rec.fileName = rec.name;
+    rec.name = unique(title, all);
+    await save(rec);
+  }
+}
+
 $('add').onclick = () => $('picker').click();
 $('picker').onchange = async e => {
   try {
     for (const f of e.target.files) {
       const html = decode(await f.arrayBuffer());
       const all = await load();
-      const old = all.find(r => r.name === f.name);
-      if (old && confirm(`"${f.name}"이(가) 이미 있습니다.\n내용만 새로 바꿀까요? (저장된 입력은 유지)\n취소하면 따로 추가합니다.`)) {
+      const index = isIndex(f.name);
+      const title = index ? titleOf(html) : '';
+      const old = all.find(index
+        ? r => r.html === html || (title && isIndex(r.fileName || 'index.html') && titleOf(r.html) === title)
+        : r => (r.fileName || r.name) === f.name);
+      if (old && confirm(`"${old.name}"이(가) 이미 있습니다.\n내용만 새로 바꿀까요? (저장된 입력은 유지)\n취소하면 따로 추가합니다.`)) {
         old.html = html; await save(old);
         if (tabs.has(old.id)) mount(tabs.get(old.id));
       } else {
-        await save({ name: f.name, html, store: {} });
+        let name = f.name;
+        if (index) name = title || (prompt('제목이 없는 index.html입니다. 목록에 표시할 이름:', '') || '').trim() || f.name;
+        await save({ name: unique(name, all), fileName: f.name, html, store: {} });
       }
     }
   } catch (err) {
