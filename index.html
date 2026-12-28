@@ -20,10 +20,41 @@ button.del{color:#ff3b30}
 #home{max-width:720px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 40px}
 header,.bar{display:flex;align-items:center;gap:8px}
 h1{flex:1;font-size:28px}
-li{display:flex;align-items:center;background:var(--card);border-radius:12px;margin-bottom:8px;padding:4px 6px}
+header{flex-wrap:wrap}
+header h1{margin:0}
+.tools{display:flex;gap:8px;margin:14px 0}
+.tools input{flex:1;min-width:0}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 ul{list-style:none;padding:0}
-.name{flex:1;min-width:0;text-align:left;background:none;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
+#list li{position:relative;background:var(--card);border-radius:14px;min-width:0}
+.open{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;background:none;color:var(--fg);padding:18px 6px 12px}
+.name{width:100%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.more{position:absolute;top:0;right:0;background:none;color:var(--sub);padding:4px 10px}
+.ico{display:inline-flex;flex:none;align-items:center;justify-content:center;width:56px;height:56px;border-radius:13px;overflow:hidden;color:#fff;font-size:28px}
+.ico img{width:100%;height:100%;object-fit:contain}
+.tab .ico{width:16px;height:16px;border-radius:4px;font-size:11px;margin-right:6px;vertical-align:-3px}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--fg);width:min(320px,90vw);padding:14px}
+dialog::backdrop{background:#0006}
+#menuTitle{font-weight:600;text-align:center;margin:4px 0 8px;overflow-wrap:anywhere}
+dialog button.sub{display:block;width:100%;border-top:1px solid var(--line);border-radius:0}
+#list li,.tab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#list img,.tab img{pointer-events:none}
+.drag{opacity:.6;outline:2px solid #007aff}
+.del{color:#ff3b30!important}
 #empty,#status{color:var(--sub);font-size:14px;text-align:center}
+#panel{position:fixed;z-index:5;top:0;right:0;bottom:0;width:min(360px,100%);display:flex;flex-direction:column;gap:8px;background:var(--bg);border-left:1px solid var(--line);box-shadow:-4px 0 20px #0003;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
+#panel[hidden]{display:none}
+.row{display:flex;gap:8px;align-items:center}
+.row select{flex:1;min-width:0}
+.row strong{flex:1}
+#noteText{min-height:70px;resize:vertical;flex:none}
+#noteList{flex:1;overflow:auto;margin:0}
+#noteList li{display:flex;gap:8px;align-items:flex-start;background:var(--card);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+#noteList input{width:20px;height:20px;flex:none;margin-top:3px}
+#noteList .body{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#noteList .done{text-decoration:line-through;color:var(--sub)}
+#noteList button{padding:2px 4px;font-size:14px}
 #view{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--card);padding-top:env(safe-area-inset-top)}
 #view[hidden]{display:none}
 .bar{border-bottom:1px solid var(--line);padding:0 4px;gap:2px;height:40px;flex:none}
@@ -41,16 +72,32 @@ iframe.on{visibility:visible}
 </head>
 <body>
 <main id="home">
-  <header><h1>HTML 뷰어</h1><button id="add">파일 열기</button></header>
-  <input id="picker" type="file" accept=".html,.htm,text/html" multiple hidden>
+  <header><h1>HTML 뷰어</h1><button class="sub" id="homeNotes">📝 노트</button><button class="sub" id="backup">백업</button><button id="add">파일 열기</button></header>
+  <div class="tools"><input id="search" type="search" placeholder="앱 검색" aria-label="앱 검색"><select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="recent">최근 사용순</option><option value="manual">직접 정렬</option></select></div>
+  <input id="picker" type="file" accept=".html,.htm,text/html,image/*,.ico" multiple hidden>
   <ul id="list"></ul>
   <p id="empty">"파일 열기"를 눌러 .html 파일을 추가하세요.</p>
   <p id="status"></p>
 </main>
 <section id="view" hidden>
-  <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
+  <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="note" aria-label="수정 노트">📝</button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
   <div id="stage"></div>
 </section>
+<aside id="panel" hidden>
+  <div class="row"><strong>수정 노트</strong><button class="sub" id="noteClose">닫기</button></div>
+  <div class="row"><select id="noteApp" aria-label="앱 선택"></select><button class="sub" id="noteAddApp">+ 항목</button><button class="sub del" id="noteDelApp">삭제</button></div>
+  <textarea id="noteText" placeholder="고칠 점을 적어 주세요"></textarea>
+  <button id="noteSave">저장</button>
+  <div class="row"><button class="sub" id="noteCopy">남은 항목 복사</button><button class="sub" id="noteHide">완료 숨기기</button></div>
+  <ul id="noteList"></ul>
+</aside>
+<dialog id="menu"><div id="menuTitle"></div><div id="menuItems"></div></dialog>
+<dialog id="backupBox"><div style="text-align:center;font-weight:600;margin-bottom:8px">백업</div>
+  <button class="sub" id="export">백업 파일 저장</button><button class="sub" id="import">백업 불러오기</button><button class="sub" id="backupClose">닫기</button></dialog>
+<input id="iconPicker" type="file" accept="image/*" hidden>
+<input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
+<input id="importPicker" type="file" accept=".json,application/json" hidden>
 <script src="app.js"></script>
+<script src="notes.js"></script>
 </body>
 </html>
