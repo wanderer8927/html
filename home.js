@@ -75,6 +75,7 @@ function menu(rec) {
     ['아이콘', icons, true]
   ], main);
   const main = () => page(label(rec), [
+    ['터미널로 숨기기', () => hideAsTerminal(rec)],
     [rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }],
     ['설정', settings, true],
     ...(rec.folder ? [['폴더에서 빼기', () => leaveFolder(rec.id)]] : []),
@@ -130,9 +131,11 @@ function appTile(rec, extra) {
 
 async function drawFolder() {
   if (!openFolderId) return;
-  const members = (await load()).filter(r => r.folder === openFolderId).sort(byOrder);
-  if (members.length < 2) return closeFolder();
-  $('folderName').value = members[0].folderName || '폴더';
+  const members = (await load()).filter(r => r.folder === openFolderId && !r.terminal).sort(byOrder);
+  const dir = (await loadDirs()).find(d => d.id === openFolderId);
+  if (members.length < 2 && !dir) return closeFolder();
+  $('folderName').value = members[0]?.folderName || dir?.name || '폴더';
+  $('folderDelete').hidden = members.length > 0;
   $('folderList').replaceChildren(...members.map(r => appTile(r, closeFolder)));
 }
 async function openFolder(id) {
@@ -148,6 +151,9 @@ function closeFolder() { openFolderId = null; $('folder').hidden = true; }
 // 홈에 놓인 순서대로 번호를 다시 매김 (폴더 안 순서는 소수점으로 유지)
 async function saveHomeOrder(keys) {
   const all = await load();
+  const dirs = await loadDirs();
+  for (const d of dirs) { const i = keys.indexOf('f' + d.id); if (i >= 0) d.order = i; }
+  await saveDirs(dirs);
   for (const rec of all) {
     let i = keys.indexOf('a' + rec.id), part = 0;
     if (i < 0 && rec.folder) {
@@ -163,6 +169,11 @@ async function addToFolder(dragKey, targetKey) {
   const rec = all.find(r => 'a' + r.id === dragKey);
   if (!rec) return;
   let members = all.filter(r => 'f' + r.folder === targetKey).sort(byOrder);
+  const dir = (await loadDirs()).find(d => 'f' + d.id === targetKey);
+  if (!members.length && dir) {
+    rec.folder = dir.id; rec.folderName = dir.name;
+    return save(rec);
+  }
   if (!members.length) {
     const first = all.find(r => 'a' + r.id === targetKey);
     if (!first) return;
@@ -191,6 +202,12 @@ async function leaveFolder(id) {
 $('folderName').onchange = async () => {
   const name = $('folderName').value.trim() || '폴더';
   for (const rec of await load()) if (rec.folder === openFolderId) { rec.folderName = name; await save(rec); }
+  await saveDirs((await loadDirs()).map(d => d.id === openFolderId ? { ...d, name } : d));
+  await render();
+};
+$('folderDelete').onclick = async () => {
+  await saveDirs((await loadDirs()).filter(d => d.id !== openFolderId));
+  closeFolder();
   await render();
 };
 $('folder').onclick = e => { if (e.target === $('folder')) closeFolder(); };

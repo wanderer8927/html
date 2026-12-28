@@ -7,7 +7,8 @@ const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.o
 const files = mode => db.transaction('files', mode).objectStore('files');
 const save = rec => req(files('readwrite').put(rec));
 // 탭에 열린 파일은 같은 객체를 써야 입력 내용이 옛것으로 덮이지 않음
-const load = async () => (await req(files('readonly').getAll())).map(r => tabs.has(r.id) ? tabs.get(r.id).rec : r);
+const loadAll = async () => (await req(files('readonly').getAll())).map(r => tabs.has(r.id) ? tabs.get(r.id).rec : r);
+const load = async () => (await loadAll()).filter(r => !r.trashed); // 휴지통 제외
 
 async function init() {
   const open = indexedDB.open('html-viewer', 3);
@@ -100,8 +101,10 @@ async function githubIcon(rec, input) {
 // 화면에는 확장자 없이 표시
 const label = rec => rec.name.replace(/\.html?$/i, '') || rec.name;
 async function render() {
-  const all = await load();
+  const all = (await load()).filter(r => !r.terminal); // 숨김 터미널은 홈에 없음
   for (const r of all) if (r.icon === undefined) { r.icon = await findIcon(r.html); await save(r); }
+  const dirs = await loadDirs();
+  const pinned = id => dirs.some(d => d.id === id);
   const q = $('search').value.trim().toLowerCase();
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
   const recent = $('sort').value === 'recent';
@@ -113,14 +116,15 @@ async function render() {
   for (const r of all) {
     if (!r.name.toLowerCase().includes(q)) continue;
     const group = members.get(r.folder);
-    if (!group || group.length < 2) tiles.push({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
+    if (!group || (group.length < 2 && !pinned(r.folder))) tiles.push({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
   }
   for (const [id, group] of members) {
-    if (group.length < 2) continue;
+    if (group.length < 2 && !pinned(id)) continue;
     group.sort(byOrder);
     tiles.push({ id, group, name: group[0].folderName || '폴더', fav: group.some(r => r.fav),
       opened: Math.max(...group.map(r => r.opened || 0)), order: Math.floor(group[0].order ?? 1e9) });
   }
+  if (!q) for (const d of dirs) if (!members.has(d.id)) tiles.push({ id: d.id, group: [], name: d.name, opened: 0, order: d.order ?? 1e9 });
   tiles.sort(manual
     ? byOrder
     : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
@@ -291,6 +295,7 @@ function mount(tab) {
 function show() {
   for (const [id, t] of tabs) t.frame.classList.toggle('on', id === current);
   drawTabs();
+  drawLive();
   if (!$('panel').hidden) openNotes(current);
 }
 
@@ -329,6 +334,7 @@ async function home(yes) {
   if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
   const rec = tabs.get(current)?.rec;
   $('home').hidden = false;
+  for (const [id, t] of [...tabs]) if (t.rec.terminal) closeTab(id); // 홈에 오면 터미널은 닫힘
   await render();
   if (await zoomView(homeIcon(rec), false) === false) return; // 닫는 중에 다시 열었으면 유지
   if (!$('home').hidden) $('view').hidden = true;

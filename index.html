@@ -57,7 +57,20 @@ ul{list-style:none;padding:0}
 .tab button{background:none;color:var(--fg);padding:5px 8px}
 .tab button:first-child{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tab button:last-child{color:var(--sub)}
-#stage{flex:1;min-height:0;position:relative}
+#body{flex:1;min-height:0;display:flex}
+#stage{flex:1;min-width:0;min-height:0;position:relative}
+#live{flex:1;min-width:0;min-height:0;overflow:auto;padding:0 12px 20px;background:var(--bg);border-left:1px solid var(--line)}
+#live[hidden]{display:none}
+@media(orientation:portrait){#body{flex-direction:column}#live{border-left:0;border-top:1px solid var(--line)}}
+.livehead{display:flex;align-items:center;gap:2px;position:sticky;top:0;background:var(--bg);padding:6px 0;font-size:14px}
+.livehead strong{flex:1}
+.livehead button{padding:6px 8px}
+#liveList ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px 6px;margin:8px 0;padding:0}
+#liveList li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;border-radius:12px;padding:4px}
+#liveList .name{font-size:12px;text-align:center;text-shadow:none}
+.livedir{border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:8px;background:var(--card)}
+.changed{animation:changed 2.5s}
+@keyframes changed{0%,60%{box-shadow:0 0 0 3px #34c759;background:#34c75933}}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;visibility:hidden}
 iframe.on{visibility:visible}
 #home{position:fixed;inset:0;overflow:auto;max-width:none;color:#fff;background:linear-gradient(160deg,#202e78,#51309e 55%,#14121f);padding:calc(16px + env(safe-area-inset-top)) 16px calc(130px + env(safe-area-inset-bottom))}
@@ -129,7 +142,9 @@ dialog .row-btn.del{color:#ff8a80}
 </main>
 <section id="view" hidden>
   <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="note" aria-label="수정 노트"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
-  <div id="stage"></div>
+  <div id="body"><div id="stage"></div>
+    <div id="live" hidden><div class="livehead"><strong>내 뷰어</strong><button class="sub" id="liveTrash">휴지통</button><button class="sub" id="liveReplace">터미널 교체</button><button class="sub" id="liveUnhide">숨김 해제</button></div><div id="liveList"></div></div>
+  </div>
 </section>
 <aside id="panel" hidden>
   <div class="row"><strong>수정 노트</strong><button class="sub" id="noteClose">닫기</button></div>
@@ -139,11 +154,11 @@ dialog .row-btn.del{color:#ff8a80}
   <div class="row"><button class="sub" id="noteCopy">남은 항목 복사</button><button class="sub" id="noteHide">완료 숨기기</button></div>
   <ul id="noteList"></ul>
 </aside>
-<div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
+<div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><button class="row-btn del" id="folderDelete" hidden>빈 폴더 삭제</button><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet"><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v16</p></div></dialog>
 <dialog id="wallBox"><div class="sheet"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
@@ -152,6 +167,7 @@ dialog .row-btn.del{color:#ff8a80}
 <script src="drag.js"></script>
 <script src="app.js"></script>
 <script src="notes.js"></script>
+<script src="shell.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

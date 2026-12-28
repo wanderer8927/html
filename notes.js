@@ -21,7 +21,7 @@ const group = () => groups.find(g => g.id === groupId);
 
 // fileId를 주면 그 앱의 노트를 엶 (없으면 만듦)
 async function openNotes(fileId) {
-  const all = await load();
+  const all = (await load()).filter(r => !r.terminal || r.id === fileId);
   for (const rec of all) {
     let g = groups.find(x => x.fileId === rec.id);
     if (!g) { // 같은 이름의 연결 안 된 노트가 있으면 이어 붙임
@@ -102,7 +102,7 @@ $('noteCopy').onclick = async () => {
 $('backup').onclick = () => $('backupBox').showModal();
 $('export').onclick = async () => {
   $('backupBox').close();
-  const data = { app: 'html-viewer', version: 1, files: await load(), notes: groups, wallpaper: wall };
+  const data = { app: 'html-viewer', version: 1, files: await loadAll(), notes: groups, wallpaper: wall, dirs: await loadDirs() };
   const name = `html-viewer-backup-${new Date().toLocaleDateString('sv')}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
   // 아이패드에서는 공유 창의 "파일에 저장"을 사용
@@ -141,15 +141,21 @@ async function restore(f) {
   }
   if (!confirm(`앱 ${data.files.length}개를 불러올까요?\n이름이 같은 앱은 백업 내용으로 바뀝니다.`)) return;
   for (const id of [...tabs.keys()]) closeTab(id);
-  const have = await load();
+  const have = await loadAll();
   for (const src of data.files) {
     const old = have.find(r => r.name === src.name);
     const rec = { ...src, store: src.store || {} };
     if (old) rec.id = old.id; else delete rec.id;
+    // 백업 파일만으로는 터미널 권한을 주지 않음
+    if (old?.terminal) rec.terminal = true; else delete rec.terminal;
     await save(rec);
   }
   mergeNotes(data.notes);
   await saveNotes();
+  if (Array.isArray(data.dirs)) {
+    const dirs = await loadDirs();
+    await saveDirs([...dirs, ...data.dirs.filter(d => d && d.id && d.name && !dirs.some(x => x.id === d.id))]);
+  }
   if (data.wallpaper) await setWall(data.wallpaper);
   await render();
   alert('불러왔습니다.');
