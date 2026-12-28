@@ -361,3 +361,15 @@ const homeIcon = rec => rec && $('list')
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
 init().catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
+
+// ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
+const LOCK = '1211b78610929c31e748981c4df7adba9b068e63fd887ec1a3b1af46c2dba1c1';
+$('lock').onsubmit = async e => {
+  e.preventDefault();
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('code').value));
+  $('code').value = '';
+  if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== LOCK) return;
+  $('code').blur();
+  $('lock').hidden = true;
+  $('home').inert = false;
+};
