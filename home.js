@@ -260,6 +260,18 @@ const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 
 ];
 let wall = { preset: 0 };
 
+// 시간에 따라 바뀌는 배경: [시작 시각, 파일, 팝업 색, 아이콘 밝은 색, 어두운 색]
+const TIMES = [
+  [5, 'wall-dawn.jpg', '#3d3c66', '#d8a0c0', '#8a6a9c'],
+  [8, 'wall-morning.jpg', '#28485a', '#6cc0e0', '#2f7a9c'],
+  [11, 'wall-day.jpg', '#1f4a58', '#5cc8d0', '#1f7f8c'],
+  [17, 'wall-sunset.jpg', '#4a2f55', '#ffa274', '#c8605a'],
+  [19, 'wall-evening.jpg', '#33244e', '#c890e0', '#80509c'],
+  [21, 'wall-night.jpg', '#252a58', '#a0a8ff', '#5a5cc8']
+];
+// 새벽 0~5시는 밤
+const timeSlot = (h = new Date().getHours()) => TIMES.findLast(t => h >= t[0]) || TIMES.at(-1);
+
 // 사진의 평균 색에서 색상은 살리고 밝기를 맞춤 (무채색 사진은 회색 유지)
 function photoIcons(tint) {
   const [r, g, b] = tint.match(/\d+/g).map(v => v / 255);
@@ -269,7 +281,12 @@ function photoIcons(tint) {
   return [`hsl(${h} ${s}% 68%)`, `hsl(${h} ${s}% 45%)`];
 }
 function applyWall() {
-  const [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
+  let [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
+  if (wall.auto) {
+    let file;
+    [, file, tint, light, dark] = timeSlot();
+    css = `linear-gradient(#0002,#0002), url("${file}") center / cover`;
+  }
   $('home').style.background = wall.photo
     ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
@@ -306,13 +323,20 @@ async function loadWall() {
 $('wall').onclick = () => {
   $('wallGrid').replaceChildren(...WALLS.map(([name, css], i) => {
     const b = el('button', !wall.photo && wall.preset === i ? 'swatch on' : 'swatch');
+    if (wall.auto) b.className = 'swatch';
     b.style.background = css;
     b.setAttribute('aria-label', name);
     b.onclick = async () => { $('wallBox').close(); await setWall({ preset: i }); };
     return b;
   }));
+  $('wallAuto').textContent = wall.auto ? '시간에 따라 바뀌기 ✓' : '시간에 따라 바뀌기';
   $('wallBox').showModal();
 };
+$('wallAuto').onclick = async () => { $('wallBox').close(); await setWall({ preset: wall.preset, auto: true }); };
+// 켜 둔 채로 시간이 지나거나 앱으로 돌아오면 다시 확인
+const refreshWall = () => { if (wall.auto) applyWall(); };
+setInterval(refreshWall, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshWall(); });
 $('wallPhoto').onclick = () => {
   $('wallBox').close();
   pick($('wallPicker'), async f => setWall(await photoWall(f)));
