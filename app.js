@@ -10,16 +10,18 @@ const save = rec => req(files('readwrite').put(rec));
 const load = async () => (await req(files('readonly').getAll())).map(r => tabs.has(r.id) ? tabs.get(r.id).rec : r);
 
 async function init() {
-  const open = indexedDB.open('html-viewer', 2);
+  const open = indexedDB.open('html-viewer', 3);
   open.onupgradeneeded = () => {
     const d = open.result;
     if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id', autoIncrement: true });
     if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+    if (!d.objectStoreNames.contains('appfiles')) d.createObjectStore('appfiles'); // 키: [앱 id, name]
   };
   open.onblocked = () => alert('다른 탭에 열린 뷰어를 닫고 다시 열어 주세요.');
   db = await req(open);
   db.onversionchange = () => db.close();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  await dropOrphanFiles();
   await renameIndexFiles();
   await loadNotes();
   await loadWall();
@@ -350,6 +352,45 @@ addEventListener('message', e => {
   if (!tab || !e.data || e.data.key !== tab.nonce) return;
   tab.rec.store = e.data.data;
   save(tab.rec).catch(() => alert('입력 내용을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
+});
+
+// ── 앱이 맡기는 파일 (Blob) ── 백업에는 넣지 않음
+const filesOf = id => IDBKeyRange.bound([id], [id, []]);
+const appFiles = mode => db.transaction('appfiles', mode).objectStore('appfiles');
+const dropFiles = id => req(appFiles('readwrite').delete(filesOf(id)));
+// 삭제한 뒤 되돌리기 시간이 끝나기 전에 뷰어가 닫히면 남는 파일을 정리
+async function dropOrphanFiles() {
+  const alive = new Set(await req(files('readonly').getAllKeys()));
+  const gone = new Set((await req(appFiles('readonly').getAllKeys())).map(k => k[0]).filter(id => !alive.has(id)));
+  for (const id of gone) await dropFiles(id);
+}
+
+addEventListener('message', async e => {
+  const m = e.data;
+  const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);
+  if (!tab || !m || m.viewerFiles !== 1) return;
+  const win = e.source, id = tab.rec.id;
+  const reply = data => win.postMessage({ viewerFiles: 1, req: m.req, ...data }, '*');
+  try {
+    let result = true;
+    const done = s => new Promise((res, rej) => {
+      s.transaction.oncomplete = res;
+      s.transaction.onabort = () => rej(s.transaction.error);
+    });
+    if (m.op === 'put' || m.op === 'delete') {
+      const s = appFiles('readwrite'), end = done(s);
+      if (m.op === 'put') s.put(m.value, [id, String(m.name)]);
+      else s.delete([id, String(m.name)]);
+      await end;
+    } else if (m.op === 'all') {
+      const s = appFiles('readonly'), k = s.getAllKeys(filesOf(id)), v = s.getAll(filesOf(id));
+      await done(s);
+      result = k.result.map((key, i) => ({ name: key[1], value: v.result[i] }));
+    } else if (m.op !== 'ping') throw new Error('unknown op');
+    reply({ ok: true, result });
+  } catch (err) {
+    reply({ ok: false, error: String(err && err.message || err) });
+  }
 });
 
 $('back').onclick = () => home(true);

@@ -96,7 +96,7 @@ async function removeApp(rec) {
   const undo = el('button', '', '되돌리기');
   toast.append(undo);
   $('toasts').append(toast);
-  const timer = setTimeout(() => toast.remove(), 8000);
+  const timer = setTimeout(() => { toast.remove(); dropFiles(rec.id).catch(() => {}); }, 8000);
   undo.onclick = async () => {
     clearTimeout(timer); toast.remove();
     await save(rec);
