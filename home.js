@@ -269,7 +269,7 @@ const SKY = {
   evening: ['wall-evening.jpg', '#33244e', '#c890e0', '#80509c'],
   night: ['wall-night.jpg', '#252a58', '#a0a8ff', '#5a5cc8']
 };
-const PLACE = { lat: 37.57, lon: 126.98 }; // 서울
+const PLACE = { lat: 37.14, lon: 127.15 }; // 경기 남부
 
 // 그날의 일출·일몰 시각을 기기 시각의 분 단위로 어림 계산 (오차 몇 분)
 function sunTimes(date) {
