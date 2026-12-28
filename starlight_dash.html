@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version: 1.1 -->
+<!-- version: 1.2 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -73,7 +73,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.1</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.2</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -108,13 +108,13 @@ const LANES=12;
 /* ---------- 설정과 기록 ---------- */
 const load=(k,d)=>{try{return {...d,...JSON.parse(localStorage.getItem(k))}}catch{return d}};
 const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const cfg=load('sb-cfg',{speed:6,offset:0,music:100,se:50,auto:false,diff:1,song:'b1'});
-const records=load('sb-rec',{});
-const songSync=load('sb-sync',{}); // 곡마다 따로 맞춘 값(ms)
+const cfg=load('sd-cfg',{speed:6,offset:0,music:100,se:50,auto:false,diff:1,song:'b1'});
+const records=load('sd-rec',{});
+const songSync=load('sd-sync',{}); // 곡마다 따로 맞춘 값(ms)
 const offsetMs=id=>cfg.offset+(songSync[id]||0);
 const signed=v=>(v>0?'+':'')+v+'ms';
 const limit=v=>clamp(Math.round(v/5)*5,-500,500);
-function setSongSync(id,v){songSync[id]=limit(v);keep('sb-sync',songSync)}
+function setSongSync(id,v){songSync[id]=limit(v);keep('sd-sync',songSync)}
 const median=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
 
 /* ---------- 곡 파일 저장: 뷰어 안이면 뷰어에, 아니면 IndexedDB ---------- */
@@ -127,7 +127,7 @@ function ask(op,name,value,ms=60000){return new Promise((res,rej)=>{const req=++
 async function openStore(){
   if(parent!==window){try{await ask('ping',undefined,undefined,1500);
     return {put:(n,v)=>ask('put',n,v),del:n=>ask('delete',n),all:()=>ask('all')}}catch{}}
-  const db=await new Promise((res,rej)=>{const r=indexedDB.open('starlight-beat',1);
+  const db=await new Promise((res,rej)=>{const r=indexedDB.open('starlight_dash',1);
     r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   const run=(mode,fn)=>new Promise((res,rej)=>{const t=db.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>res(q);t.onerror=t.onabort=()=>rej(t.error)});
   return {put:(n,v)=>run('readwrite',s=>s.put(v,n)),del:n=>run('readwrite',s=>s.delete(n)),
@@ -332,11 +332,11 @@ function renderMenu(){
     const b=document.createElement('button');b.className='song'+(s===songId()?' on':'');
     const t=document.createElement('span'),n=document.createElement('b'),i=document.createElement('small');
     n.textContent=s.name;i.textContent=s.info;i.className='sub';t.append(n,i);b.append('♪',t);
-    b.onclick=()=>{cfg.song=s.id;keep('sb-cfg',cfg);renderMenu()};
+    b.onclick=()=>{cfg.song=s.id;keep('sd-cfg',cfg);renderMenu()};
     if(s.user){const x=document.createElement('span');x.textContent='삭제';x.style.cssText='flex:none;color:#fb7185;padding:8px';
       x.onclick=async e=>{e.stopPropagation();if(!confirm(`"${s.name}"을(를) 삭제할까요?`))return;
         try{await store.del('song:'+s.id)}catch{$('msg').textContent='삭제하지 못했어요.';return}
-        songs=songs.filter(q=>q!==s);cache.delete(s.id);for(const d of DIFF)delete records[s.id+':'+d.id];keep('sb-rec',records);delete songSync[s.id];keep('sb-sync',songSync);renderMenu()};
+        songs=songs.filter(q=>q!==s);cache.delete(s.id);for(const d of DIFF)delete records[s.id+':'+d.id];keep('sd-rec',records);delete songSync[s.id];keep('sd-sync',songSync);renderMenu()};
       b.append(x)}
     return b;
   }));
@@ -344,7 +344,7 @@ function renderMenu(){
   $('diffs').replaceChildren(...DIFF.map((d,i)=>{
     const b=document.createElement('button');b.style.background=d.color;b.className=i===cfg.diff?'on':'';
     const n=document.createElement('b');n.textContent=level(chartOf(s,i));b.append(d.name,n);
-    b.onclick=()=>{cfg.diff=i;keep('sb-cfg',cfg);renderMenu()};return b;
+    b.onclick=()=>{cfg.diff=i;keep('sd-cfg',cfg);renderMenu()};return b;
   }));
   $('syncOpen').textContent=`🎚 이 곡 싱크 맞추기 (${signed(songSync[s.id]||0)})`;
   const r=records[s.id+':'+DIFF[cfg.diff].id];
@@ -352,10 +352,10 @@ function renderMenu(){
 }
 for(const k of ['speed','offset','music','se']){
   const el=$(k),out=el.nextElementSibling,show=()=>out.textContent=k==='offset'?(cfg[k]>0?'+':'')+cfg[k]+'ms':cfg[k];
-  el.value=cfg[k];show();el.oninput=()=>{cfg[k]=+el.value;show();keep('sb-cfg',cfg)};
+  el.value=cfg[k];show();el.oninput=()=>{cfg[k]=+el.value;show();keep('sd-cfg',cfg)};
 }
 if(!canVolume)$('music').parentElement.hidden=true;
-$('auto').checked=cfg.auto;$('auto').onchange=()=>{cfg.auto=$('auto').checked;keep('sb-cfg',cfg)};
+$('auto').checked=cfg.auto;$('auto').onchange=()=>{cfg.auto=$('auto').checked;keep('sd-cfg',cfg)};
 
 $('add').onclick=()=>{if(!busy){audio();$('file').click()}};
 $('file').onchange=async()=>{
@@ -370,7 +370,7 @@ $('file').onchange=async()=>{
     const id='u'+Date.now(),name=f.name.replace(/\.[^.]+$/,''),info=`내 음악 · ${Math.floor(buf.duration/60)}분 ${Math.round(buf.duration%60)}초`;
     const s={id,name,info,events,seed:events.length,user:true,file:f};
     let saved=true;try{if(!store)throw 0;await store.put('song:'+id,{id,name,info,events,seed:s.seed,file:f})}catch{saved=false}
-    songs.push(s);cache.set(id,buf);cfg.song=id;keep('sb-cfg',cfg);
+    songs.push(s);cache.set(id,buf);cfg.song=id;keep('sd-cfg',cfg);
     msg(saved?'추가했어요.':'이번에는 플레이할 수 있지만 저장하지 못했어요. 저장 공간을 확인해 주세요.');
   }catch(e){msg(e.message&&/[가-힣]/.test(e.message)?e.message:'이 파일은 열 수 없어요. mp3, m4a, wav 파일을 골라 주세요.')}
   busy=false;$('start').disabled=false;renderMenu();
@@ -616,7 +616,7 @@ function finish(){
   const rank=score>=970000?'S':score>=900000?'A':score>=800000?'B':score>=650000?'C':'D';
   const mark=!c.miss&&!c.good&&!c.great?'ALL PERFECT':!c.miss&&!c.good?'FULL COMBO':'';
   const key=G.song.id+':'+DIFF[G.diff].id,old=records[key],best=!G.auto&&(!old||score>old.score);
-  if(best){records[key]={score,rank,combo:G.max,mark};keep('sb-rec',records)}
+  if(best){records[key]={score,rank,combo:G.max,mark};keep('sd-rec',records)}
   const body=$('resBody');body.innerHTML='';
   const add=(tag,text,cls)=>{const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;body.append(el);return el};
   add('div',`${G.song.name} · ${DIFF[G.diff].name}`,'sub');
