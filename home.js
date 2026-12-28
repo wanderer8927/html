@@ -234,11 +234,11 @@ sortable($('folderList'), 'li', {
 
 // ── 배경화면 ──
 const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 색]
-  ['보랏빛', 'linear-gradient(160deg,#1b2350,#3b2a6b 55%,#121216)', '#2e2558', '#a58bff', '#6a48d8'],
-  ['바다', 'linear-gradient(160deg,#0b3a5b,#0f6e7c 55%,#071d2b)', '#0e4152', '#45d0da', '#12889c'],
-  ['숲', 'linear-gradient(160deg,#14351f,#2f6b45 55%,#0c1710)', '#1f4630', '#74d494', '#2e8a54'],
-  ['노을', 'linear-gradient(160deg,#5b2245,#b4533c 55%,#24101f)', '#5c2b3d', '#ffa274', '#d85f45'],
-  ['분홍', 'linear-gradient(160deg,#8a3b68,#c96b8c 55%,#3d1c38)', '#713555', '#ff9fc2', '#d35c8b'],
+  ['보랏빛', 'linear-gradient(160deg,#202e78,#51309e 55%,#14121f)', '#2e2558', '#a58bff', '#6a48d8'],
+  ['바다', 'linear-gradient(160deg,#084a7d,#048a9e 55%,#05233a)', '#0e4152', '#45d0da', '#12889c'],
+  ['숲', 'linear-gradient(160deg,#11482a,#248a4c 55%,#0b1f13)', '#1f4630', '#74d494', '#2e8a54'],
+  ['노을', 'linear-gradient(160deg,#76205a,#de5836 55%,#2e1028)', '#5c2b3d', '#ffa274', '#d85f45'],
+  ['분홍', 'linear-gradient(160deg,#a8307a,#ee6595 55%,#4d1945)', '#713555', '#ff9fc2', '#d35c8b'],
   ['검정', 'linear-gradient(#000,#000)', '#2c2c2e', '#77777d', '#3a3a3f']
 ];
 let wall = { preset: 0 };
@@ -254,7 +254,7 @@ function photoIcons(tint) {
 function applyWall() {
   const [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
   $('home').style.background = wall.photo
-    ? `linear-gradient(#0003,#0003), url("${wall.photo}") center / cover` : css;
+    ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
   const [a, b] = wall.photo ? photoIcons(wall.tint) : [light, dark];
   document.documentElement.style.setProperty('--icon-a', a);
@@ -269,11 +269,11 @@ async function setWall(next) {
 // 사진은 화면에 필요한 크기로 줄이고, 평균 색을 어둡게 해서 팝업 색으로 씀
 async function photoWall(file) {
   const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 2732 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const photo = c.toDataURL('image/jpeg', .85);
+  const photo = c.toDataURL('image/jpeg', .92);
   const one = document.createElement('canvas');
   one.width = one.height = 1;
   const g = one.getContext('2d');
