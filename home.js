@@ -362,6 +362,12 @@ $('lock').onsubmit = async e => {
   $('home').inert = false;
 };
 // 입력란을 누르지 않아도 하드웨어 키보드로 바로 입력
+// 아이패드는 커서가 없으면 키 입력을 안 줄 수 있어, 열릴 때와 돌아올 때 숨은 입력란에 커서를 둠
+const focusCode = () => { if (!$('lock').hidden) $('code').focus({ preventScroll: true }); };
+focusCode();
+for (const t of [100, 500, 1500]) setTimeout(focusCode, t);
+for (const n of ['load', 'pageshow', 'focus']) addEventListener(n, focusCode);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) focusCode(); });
 addEventListener('keydown', e => {
   if ($('lock').hidden || e.target === $('code') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Enter') $('lock').requestSubmit();
