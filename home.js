@@ -72,10 +72,10 @@ function menu(rec) {
   const settings = () => page('설정', [
     ['이름 변경', rename],
     ['파일 교체 (입력 내용 유지)', replace],
-    ['아이콘', icons, true]
+    ['아이콘', icons, true],
+    ['터미널로 숨기기', () => hideAsTerminal(rec)]
   ], main);
   const main = () => page(label(rec), [
-    ['터미널로 숨기기', () => hideAsTerminal(rec)],
     [rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }],
     ['설정', settings, true],
     ...(rec.folder ? [['폴더에서 빼기', () => leaveFolder(rec.id)]] : []),

@@ -182,7 +182,7 @@ async function hideAsTerminal(rec) {
   await drawFolder();
 }
 $('liveTrash').onclick = trashBox;
-$('liveReplace').onclick = () => {
+const replaceTerminal = () => {
   const tab = tabs.get(current);
   if (!tab?.rec.terminal) return;
   pick($('replacePicker'), async f => {
@@ -191,13 +191,24 @@ $('liveReplace').onclick = () => {
     mount(tab);
   });
 };
-$('liveUnhide').onclick = async () => {
+const unhideTerminal = async () => {
   const tab = tabs.get(current);
   if (!tab?.rec.terminal || !confirm('숨김을 풀고 홈 화면에 다시 보이게 할까요?')) return;
   delete tab.rec.terminal;
   await save(tab.rec);
   closeTab(tab.rec.id);
   await home(true);
+};
+$('liveMore').onclick = () => {
+  const box = $('menu');
+  $('menuTitle').textContent = '터미널 관리';
+  $('menuBack').hidden = true;
+  $('menuItems').replaceChildren(...[['터미널 파일 교체', replaceTerminal], ['숨김 해제', unhideTerminal]].map(([text, fn]) => {
+    const b = el('button', 'row-btn', text);
+    b.onclick = () => { box.close(); fn(); };
+    return b;
+  }));
+  box.showModal();
 };
 $('search').addEventListener('input', async () => {
   if ($('search').value.trim().toLowerCase() !== 'sudo') return;
