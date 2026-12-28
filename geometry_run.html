@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>지오메트리 런</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b4f'/%3E%3Ccircle cx='47' cy='15' r='7' fill='%23ffe9a8'/%3E%3Crect x='13' y='22' width='33' height='31' rx='7' fill='%23ff9f7a'/%3E%3Ccircle cx='30' cy='35' r='3' fill='%231d2b4f'/%3E%3Ccircle cx='40' cy='35' r='3' fill='%231d2b4f'/%3E%3Cpath d='M27 23 Q24 10 16 12' stroke='%238fe3b0' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect y='53' width='64' height='11' fill='%232f6b57'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20512%20512%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%233fe0b4%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%234a8fe0%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235a46c8%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%22512%22%20height%3D%22512%22%20fill%3D%22url%28%23g%29%22/%3E%3Cpath%20d%3D%22M70%20372Q96%20232%20204%20196%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.45%22%20stroke-width%3D%2226%22%20stroke-linecap%3D%22round%22%20stroke-dasharray%3D%224%2058%22/%3E%3Cg%20transform%3D%22rotate%2815%20286%20208%29%22%3E%3Crect%20x%3D%22200%22%20y%3D%22122%22%20width%3D%22172%22%20height%3D%22172%22%20rx%3D%2238%22%20fill%3D%22%23fff%22/%3E%3Cellipse%20cx%3D%22290%22%20cy%3D%22196%22%20rx%3D%2214%22%20ry%3D%2220%22%20fill%3D%22%233d3a9e%22/%3E%3Cellipse%20cx%3D%22338%22%20cy%3D%22196%22%20rx%3D%2214%22%20ry%3D%2220%22%20fill%3D%22%233d3a9e%22/%3E%3Cpath%20d%3D%22M270%20122Q262%2070%20212%2078%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2216%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22212%22%20cy%3D%2278%22%20r%3D%2217%22%20fill%3D%22%23fff%22/%3E%3C/g%3E%3Cpath%20d%3D%22M194%20420L238%20334L282%20420ZM278%20420L322%20334L366%20420Z%22%20fill%3D%22%23fff%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2210%22%20stroke-linejoin%3D%22round%22/%3E%3Crect%20x%3D%2272%22%20y%3D%22420%22%20width%3D%22368%22%20height%3D%2222%22%20rx%3D%2211%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#111a33;font-family:-apple-system,system-ui,sans-serif;color:#fff;touch-action:none}
@@ -65,7 +65,7 @@ button.main{background:linear-gradient(120deg,#8b7bff,#e884c8);box-shadow:0 0 18
 
 <script>
 /*CORE-START*/
-const VERSION='v1.3';
+const VERSION='v1.4';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 
 function build(def){
