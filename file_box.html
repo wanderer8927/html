@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="파일함">
+<title>파일함</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fg:#1c1c1e;--sub:#76767e;--line:#d9d9de;--blue:#007aff;--red:#e5372c;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--sub:#9a9aa2;--line:#38383a;--blue:#0a84ff;--red:#ff453a}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;color:var(--blue);padding:8px 10px;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.4}
+.page{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:4px;padding:10px 12px}
+h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fill{background:var(--blue);color:#fff;border-radius:10px;padding:9px 14px}
+input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+#q{margin:0 12px;width:auto}
+#msg{padding:6px 16px;font-size:13px;color:var(--sub);min-height:30px}
+#msg.err{color:var(--red)}
+main{flex:1;overflow:auto;padding:0 12px calc(20px + env(safe-area-inset-bottom))}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
+li button{display:flex;width:100%;align-items:center;gap:12px;text-align:left;color:var(--fg);padding:11px 14px;border-bottom:1px solid var(--line)}
+.ext{flex:none;width:44px;height:44px;border-radius:10px;background:var(--bg);display:grid;place-items:center;font-size:11px;color:var(--sub);text-transform:uppercase}
+.name{display:block;overflow:hidden;text-overflow:ellipsis}
+.meta{display:block;font-size:12px;color:var(--sub)}
+.grow{flex:1;min-width:0}
+.empty{text-align:center;color:var(--sub);padding:50px 20px}
+#body{display:flex;flex-direction:column;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+textarea{flex:1;width:100%;resize:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;font:15px/1.6 ui-monospace,Menlo,monospace;tab-size:2}
+#body img,#body video{max-width:100%;max-height:100%;margin:auto;object-fit:contain;min-height:0}
+#body audio{width:100%;margin:auto}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--fg);width:min(440px,92vw);padding:18px}
+dialog::backdrop{background:#0006}
+dialog input{background:var(--bg)!important}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0}
+details{font-size:13px;color:var(--sub);margin:12px 0}
+li.step{margin:4px 0}
+ol{padding-left:18px}
+.row{display:flex;justify-content:flex-end;gap:6px;margin-top:12px}
+#ver{text-align:center;font-size:11px;color:var(--sub);margin-top:14px}
+body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
+</style>
+</head>
+<body>
+<div class="page" id="list">
+  <header><h1>파일함</h1><button id="bSet">설정</button><button id="bSync">새로고침</button><button id="bNew">새 메모</button><button id="bUp" class="fill">올리기</button></header>
+  <input id="q" type="search" placeholder="파일 검색">
+  <div id="msg" role="status"></div>
+  <main><ul id="items"></ul><div class="empty" id="empty"></div></main>
+  <input id="pick" type="file" multiple hidden>
+</div>
+<div class="page" id="doc" hidden>
+  <header><button id="bBack">‹ 목록</button><h1 id="title"></h1><button id="bSave" class="fill">저장</button></header>
+  <header style="padding-top:0;justify-content:flex-end"><button id="bName">이름 바꾸기</button><button id="bCopy">복사</button><button id="bDown">내려받기</button><button id="bDel" style="color:var(--red)">삭제</button></header>
+  <div id="dmsg" role="status" style="padding:0 16px 8px;font-size:13px;color:var(--sub)"></div>
+  <main id="body"></main>
+</div>
+<dialog id="dSet">
+  <b>GitHub 연결</b>
+  <label>GitHub 사용자 이름<input type="text" id="fOwner" autocapitalize="off" autocorrect="off"></label>
+  <label>파일을 담을 비공개 저장소<input type="text" id="fRepo" autocapitalize="off" autocorrect="off"></label>
+  <label>토큰 (이 기기에만 저장)<input type="password" id="fToken" autocomplete="off"></label>
+  <details><summary>처음 설정하는 방법</summary>
+    <ol>
+      <li class="step">GitHub에서 새 저장소를 만듭니다. 이름은 filebox, <b>Private</b> 선택, Add a README 켜기.</li>
+      <li class="step">GitHub Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+      <li class="step">Repository access는 <b>Only select repositories</b>에서 filebox만 고릅니다.</li>
+      <li class="step">Permissions의 <b>Contents</b>를 <b>Read and write</b>로 설정합니다.</li>
+      <li class="step">만든 토큰을 복사해 위에 붙여 넣습니다. 폰과 패드에서 각각 한 번씩 입력합니다.</li>
+    </ol>
+  </details>
+  <div id="smsg" style="font-size:13px;color:var(--red)"></div>
+  <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
+  <div id="ver">v1.0</div>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const DIR = 'files', MAX = 25 * 1048576, CACHE_MAX = 10 * 1048576, EDIT_MAX = 1048576;
+
+/* ── 이 기기 저장소: 뷰어 안에서는 뷰어 파일 API(백업에 포함 안 됨), 밖에서는 IndexedDB ── */
+const store = (() => {
+  let mode = 'mem', db, seq = 0;
+  const wait = new Map(), mem = new Map();
+  addEventListener('message', e => {
+    const m = e.data;
+    if (e.source !== parent || !m || m.viewerFiles !== 1 || !wait.has(m.req)) return;
+    const [ok, no] = wait.get(m.req); wait.delete(m.req);
+    m.ok ? ok(m.result) : no(new Error(m.error));
+  });
+  const ask = (op, name, value, ms) => new Promise((ok, no) => {
+    const req = ++seq; wait.set(req, [ok, no]);
+    parent.postMessage({ viewerFiles: 1, req, op, name, value }, '*');
+    if (ms) setTimeout(() => { if (wait.delete(req)) no(new Error('timeout')); }, ms);
+  });
+  const idb = (rw, fn) => new Promise((ok, no) => {
+    const t = db.transaction('kv', rw ? 'readwrite' : 'readonly'), r = fn(t.objectStore('kv'));
+    t.oncomplete = () => ok(r.result); t.onabort = t.onerror = () => no(t.error);
+  });
+  return {
+    async open() {
+      if (parent !== window) { try { await ask('ping', '', null, 1500); mode = 'viewer'; return; } catch (e) {} }
+      try {
+        db = await new Promise((ok, no) => {
+          const r = indexedDB.open('filebox', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('kv');
+          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+        });
+        mode = 'idb';
+      } catch (e) {}
+    },
+    async all() {
+      if (mode === 'viewer') return new Map((await ask('all')).map(x => [x.name, x.value]));
+      if (mode === 'idb') {
+        const k = await idb(false, s => s.getAllKeys()), v = await idb(false, s => s.getAll());
+        return new Map(k.map((key, i) => [key, v[i]]));
+      }
+      return new Map(mem);
+    },
+    put(k, v) {
+      if (mode === 'viewer') return ask('put', k, v);
+      if (mode === 'idb') return idb(true, s => s.put(v, k));
+      mem.set(k, v); return Promise.resolve();
+    },
+    del(k) {
+      if (mode === 'viewer') return ask('delete', k);
+      if (mode === 'idb') return idb(true, s => s.delete(k));
+      mem.delete(k); return Promise.resolve();
+    },
+    get mode() { return mode; }
+  };
+})();
+
+/* ── 상태 ── */
+let conf = null;             // {owner, repo, token}
+let list = [];               // [{name, sha, size}]
+const blobs = new Map();     // sha → Blob (받아 둔 내용)
+const drafts = new Map();    // name → {text, base(sha|null)}  아직 못 올린 수정
+let cur = null;              // 열린 파일 {name, sha, size, text, dirty}
+let url = null;              // 미리보기 주소
+
+const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
+const dsay = (t, err) => { $('dmsg').textContent = t; $('dmsg').style.color = err ? 'var(--red)' : 'var(--sub)'; };
+const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
+const ext = n => (n.includes('.') ? n.split('.').pop() : '').toLowerCase();
+const clean = n => n.normalize('NFC').replace(/[\/\\\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
+
+/* ── GitHub ── */
+async function gh(path, opt = {}, c = conf) {
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${path}`, {
+      method: opt.method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + c.token, Accept: opt.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' },
+      body: opt.body ? JSON.stringify(opt.body) : undefined
+    });
+  } catch (e) { const err = new Error('인터넷에 연결되어 있지 않습니다.'); err.offline = true; throw err; }
+  if (!res.ok) {
+    const why = { 401: '토큰이 틀렸거나 만료되었습니다.', 403: '권한이 없거나 요청이 너무 많습니다. 토큰의 Contents 쓰기 권한을 확인해 주세요.',
+      404: '저장소나 파일을 찾을 수 없습니다.', 409: '다른 기기에서 먼저 바뀌었습니다.', 422: '다른 기기에서 먼저 바뀌었거나 이름이 겹칩니다.' }[res.status];
+    const err = new Error(why || 'GitHub 오류 ' + res.status); err.status = res.status; throw err;
+  }
+  return opt.raw ? res.blob() : res.json();
+}
+const at = name => `/contents/${DIR}/${encodeURIComponent(name)}`;
+const b64 = blob => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error);
+  r.readAsDataURL(blob);
+});
+
+async function keep(sha, blob) {
+  if (blob.size > CACHE_MAX) return;
+  blobs.set(sha, blob);
+  try { await store.put('blob:' + sha, blob); } catch (e) {}
+}
+const saveList = () => store.put('list', list).catch(() => {});
+
+// 올리기: sha가 있으면 덮어쓰기, 없으면 새 파일
+async function upload(name, blob, sha) {
+  const out = await gh(at(name), { method: 'PUT', body: { message: (sha ? '수정: ' : '추가: ') + name, content: await b64(blob), sha: sha || undefined } });
+  const f = { name, sha: out.content.sha, size: blob.size };
+  list = list.filter(x => x.name !== name).concat(f);
+  await keep(f.sha, blob); await saveList();
+  return f;
+}
+
+function freeName(name, tag) {
+  const used = new Set([...list.map(f => f.name), ...drafts.keys()]);
+  const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, e = dot > 0 ? name.slice(dot) : '';
+  let n = tag ? `${base} (${tag})${e}` : name, i = 2;
+  while (used.has(n)) n = `${base} (${tag ? tag + ' ' : ''}${i++})${e}`;
+  return n;
+}
+
+let syncing = null;
+function sync() {
+  if (!conf) return Promise.resolve();
+  return syncing || (syncing = doSync().finally(() => syncing = null));
+}
+async function doSync() {
+  say('불러오는 중…');
+  try {
+    let got;
+    try { got = await gh('/contents/' + DIR); }
+    catch (e) { if (e.status !== 404) throw e; await gh(''); got = []; }
+    list = got.filter(x => x.type === 'file').map(x => ({ name: x.name, sha: x.sha, size: x.size }));
+    let conflicts = 0;
+    for (const [name, d] of [...drafts]) {          // 밀린 수정 올리기
+      const now = list.find(f => f.name === name);
+      const clash = (now ? now.sha : null) !== d.base;
+      const to = clash ? freeName(name, '충돌 사본') : name;
+      await upload(to, new Blob([d.text]), clash ? null : d.base);
+      if (clash) conflicts++;
+      drafts.delete(name); await store.del('draft:' + name);
+    }
+    await saveList();
+    const live = new Set(list.map(f => f.sha));      // 안 쓰는 저장본 정리
+    for (const sha of [...blobs.keys()]) if (!live.has(sha)) { blobs.delete(sha); store.del('blob:' + sha).catch(() => {}); }
+    say(conflicts ? `두 곳에서 고친 파일 ${conflicts}개는 '충돌 사본'으로 따로 올렸습니다.` : `최신 상태 · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`);
+  } catch (e) {
+    say(e.offline ? '오프라인 · 이 기기에 저장된 내용을 보여 줍니다.' : e.message, !e.offline);
+  }
+  render();
+}
+
+/* ── 목록 ── */
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const names = new Map(list.map(f => [f.name, f]));
+  for (const [name, d] of drafts) if (!names.has(name)) names.set(name, { name, sha: null, size: new Blob([d.text]).size });
+  const rows = [...names.values()].filter(f => f.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  $('items').replaceChildren(...rows.map(f => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    const i = document.createElement('span'), g = document.createElement('span'), n = document.createElement('span'), m = document.createElement('span');
+    i.className = 'ext'; i.textContent = ext(f.name).slice(0, 4) || '파일';
+    g.className = 'grow'; n.className = 'name'; n.textContent = f.name;
+    m.className = 'meta'; m.textContent = fmt(f.size) + (drafts.has(f.name) ? ' · 올리기 대기' : blobs.has(f.sha) ? ' · 오프라인 가능' : '');
+    g.append(n, m); b.append(i, g); li.append(b); b.onclick = () => openFile(f);
+    return li;
+  }));
+  $('items').hidden = !rows.length;
+  $('empty').hidden = !!rows.length;
+  $('empty').textContent = !conf ? '설정에서 GitHub를 연결해 주세요.' : q ? '검색 결과가 없습니다.' : '아직 파일이 없습니다. 올리기를 눌러 추가하세요.';
+}
+
+/* ── 파일 열기·수정 ── */
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', heic: 'image/heic',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', mov: 'video/quicktime', pdf: 'application/pdf' };
+
+async function asText(blob) {
+  if (blob.size > EDIT_MAX) return null;
+  const buf = await blob.arrayBuffer();
+  if (new Uint8Array(buf).includes(0)) return null;
+  try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf); } catch (e) { return null; }
+}
+
+let opening = 0;
+async function openFile(f) {
+  const mine = ++opening;
+  cur = { ...f, text: false, dirty: false, blob: null };
+  $('list').hidden = true; $('doc').hidden = false;
+  $('title').textContent = f.name; $('body').replaceChildren(); dsay('불러오는 중…');
+  for (const id of ['bSave', 'bName', 'bCopy', 'bDown', 'bDel']) $(id).disabled = true;
+  try {
+    const d = drafts.get(f.name);
+    let blob = d ? new Blob([d.text]) : blobs.get(f.sha);
+    if (!blob) { blob = await gh('/git/blobs/' + f.sha, { raw: true }); await keep(f.sha, blob); }
+    if (mine !== opening) return;
+    const type = MIME[ext(f.name)];
+    const text = type && ext(f.name) !== 'svg' ? null : await asText(blob);
+    if (mine !== opening) return;
+    cur.blob = type ? new Blob([blob], { type }) : blob;
+    dsay(d ? '아직 올리지 못한 수정본입니다.' : '');
+    if (text !== null) {
+      cur.text = true;
+      cur.crlf = text.includes('\r\n');
+      const t = document.createElement('textarea');
+      t.id = 'ed'; t.value = text; t.spellcheck = false; t.autocapitalize = 'off'; t.setAttribute('autocorrect', 'off');
+      t.oninput = () => { cur.dirty = true; $('bSave').disabled = false; dsay('저장하지 않은 수정이 있습니다.'); };
+      $('body').append(t);
+    } else {
+      const kind = (type || '').split('/')[0];
+      if (['image', 'audio', 'video'].includes(kind)) {
+        const el = document.createElement(kind === 'image' ? 'img' : kind);
+        url = URL.createObjectURL(cur.blob); el.src = url; el.controls = true; el.alt = f.name;
+        $('body').append(el);
+      } else {
+        const p = document.createElement('div'); p.className = 'empty';
+        p.textContent = '여기서는 미리 볼 수 없는 파일입니다. 내려받기로 열어 주세요.';
+        $('body').append(p);
+      }
+    }
+    $('bDown').disabled = false; $('bCopy').disabled = !cur.text;
+    $('bDel').disabled = $('bName').disabled = !!d;
+    $('bSave').hidden = !cur.text; $('bCopy').hidden = !cur.text;
+  } catch (e) {
+    if (mine === opening) dsay(e.offline ? '오프라인이라 아직 받아 두지 않은 파일은 열 수 없습니다.' : e.message, true);
+  }
+}
+
+function closeDoc() {
+  opening++; cur = null;
+  if (url) URL.revokeObjectURL(url), url = null;
+  $('body').replaceChildren(); $('doc').hidden = true; $('list').hidden = false;
+  render();
+}
+
+const editorText = () => { const v = $('ed').value; return cur.crlf ? v.replace(/\n/g, '\r\n') : v; };
+
+async function save() {
+  if (!cur || !cur.text || !cur.dirty) return;
+  const me = cur, text = editorText(), old = drafts.get(me.name);
+  const base = old ? old.base : me.sha;
+  $('bSave').disabled = true; me.dirty = false; dsay('저장 중…');
+  const hold = async () => { drafts.set(me.name, { text, base }); await store.put('draft:' + me.name, { text, base }); };
+  try {
+    await hold();                                   // 먼저 이 기기에 보관
+    const f = await upload(me.name, new Blob([text]), base);
+    drafts.delete(me.name); await store.del('draft:' + me.name);
+    Object.assign(me, f, { blob: new Blob([text]) });
+    $('bDel').disabled = $('bName').disabled = false;
+    if (cur === me && !me.dirty) dsay('저장했습니다.');
+  } catch (e) {
+    if (e.status === 409 || e.status === 422) {
+      try {
+        const to = freeName(me.name, '충돌 사본');
+        const f = await upload(to, new Blob([text]), null);
+        drafts.delete(me.name); await store.del('draft:' + me.name);
+        Object.assign(me, f, { blob: new Blob([text]) }); $('title').textContent = to;
+        dsay(`다른 기기에서 먼저 고친 파일이라 '${to}'(으)로 따로 저장했습니다.`, true);
+        return;
+      } catch (e2) { e = e2; }
+    }
+    me.blob = new Blob([text]);
+    if (cur === me) dsay(store.mode === 'mem' ? e.message + ' 창을 닫기 전에 다시 저장해 주세요.' : e.message + ' 이 기기에 보관했고, 새로고침할 때 다시 올립니다.', true);
+    if (store.mode === 'mem') { me.dirty = true; $('bSave').disabled = false; }
+  }
+}
+
+async function addFiles(files) {
+  if (!conf) return openSettings();
+  await sync();
+  let done = 0; const bad = [];
+  for (const file of files) {
+    const name = freeName(clean(file.name) || '이름 없음');
+    if (file.size > MAX) { bad.push(`${name}: 25 MB가 넘습니다.`); continue; }
+    say(`올리는 중 (${done + 1}/${files.length}) ${name}`);
+    try { await upload(name, file, null); done++; }
+    catch (e) { bad.push(`${name}: ${e.message}`); if (e.offline || e.status === 401) break; }
+  }
+  render();
+  say(bad.length ? bad.join(' / ') : `${done}개를 올렸습니다.`, bad.length > 0);
+}
+
+async function remove(f) {
+  await gh(at(f.name), { method: 'DELETE', body: { message: '삭제: ' + f.name, sha: f.sha } });
+  list = list.filter(x => x.name !== f.name); await saveList();
+}
+
+/* ── 버튼 ── */
+$('bUp').onclick = () => conf ? $('pick').click() : openSettings();
+$('pick').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
+$('bSync').onclick = () => conf ? sync() : openSettings();
+$('q').oninput = render;
+$('bNew').onclick = async () => {
+  if (!conf) return openSettings();
+  const asked = prompt('새 파일 이름', '메모.txt');
+  if (asked === null) return;
+  let n = clean(asked); if (!n) return;
+  if (!ext(n)) n += '.txt';
+  n = freeName(n);
+  try { openFile(await upload(n, new Blob(['']), null)); }
+  catch (e) {
+    if (!e.offline) return say(e.message, true);
+    drafts.set(n, { text: '', base: null }); await store.put('draft:' + n, drafts.get(n));
+    openFile({ name: n, sha: null, size: 0 });
+  }
+};
+$('bBack').onclick = () => { if (cur && cur.dirty && !confirm('저장하지 않은 수정을 버리고 나갈까요?')) return; closeDoc(); };
+$('bSave').onclick = save;
+$('bCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('ed').value); dsay('복사했습니다.'); }
+  catch (e) { $('ed').select(); dsay('전체를 선택했습니다. 복사를 눌러 주세요.'); }
+};
+$('bDown').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(cur.text ? new Blob([editorText()]) : cur.blob);
+  a.download = cur.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('bDel').onclick = async () => {
+  if (!confirm(`'${cur.name}' 파일을 삭제할까요?`)) return;
+  dsay('삭제 중…');
+  try { await remove(cur); closeDoc(); say('삭제했습니다.'); }
+  catch (e) { dsay(e.message, true); }
+};
+$('bName').onclick = async () => {
+  if (cur.dirty) return dsay('먼저 저장해 주세요.', true);
+  const asked = prompt('새 이름', cur.name);
+  if (asked === null) return;
+  const n = clean(asked);
+  if (!n || n === cur.name) return;
+  if (list.some(f => f.name === n)) return dsay('같은 이름의 파일이 있습니다.', true);
+  const me = cur; dsay('이름 바꾸는 중…'); $('bName').disabled = true;
+  try {
+    const old = { name: me.name, sha: me.sha };
+    const f = await upload(n, me.blob, null);       // 새 이름으로 올린 뒤 예전 것 삭제
+    await remove(old);
+    closeDoc(); openFile(f);
+  } catch (e) { dsay(e.message, true); $('bName').disabled = false; }
+};
+
+function openSettings() {
+  $('fOwner').value = conf ? conf.owner : 'wanderer8927';
+  $('fRepo').value = conf ? conf.repo : 'filebox';
+  $('fToken').value = conf ? conf.token : '';
+  $('smsg').textContent = ''; $('bForget').hidden = !conf;
+  $('dSet').showModal();
+}
+$('bSet').onclick = openSettings;
+$('bClose').onclick = () => $('dSet').close();
+$('bConnect').onclick = async () => {
+  const c = { owner: $('fOwner').value.trim(), repo: $('fRepo').value.trim(), token: $('fToken').value.trim() };
+  if (!c.owner || !c.repo || !c.token) return $('smsg').textContent = '세 칸을 모두 입력해 주세요.';
+  $('smsg').textContent = '확인 중…'; $('bConnect').disabled = true;
+  try {
+    const info = await gh('', {}, c);
+    if (!info.private) throw new Error('공개 저장소입니다. 파일이 누구에게나 보이므로 Private 저장소를 사용해 주세요.');
+    if (conf && (conf.owner !== c.owner || conf.repo !== c.repo)) await wipe();
+    conf = c; await store.put('conf', conf);
+    $('dSet').close(); await sync();
+  } catch (e) { $('smsg').textContent = e.message; }
+  $('bConnect').disabled = false;
+};
+async function wipe() {
+  for (const k of (await store.all()).keys()) await store.del(k);
+  list = []; blobs.clear(); drafts.clear(); conf = null;
+}
+$('bForget').onclick = async () => {
+  if (!confirm(drafts.size ? '아직 올리지 못한 수정이 사라집니다. 연결을 해제할까요?' : '이 기기에서 연결을 해제할까요? GitHub의 파일은 남습니다.')) return;
+  await wipe(); $('dSet').close(); say(''); render();
+};
+
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save(); } });
+addEventListener('dragover', e => { e.preventDefault(); if (!$('list').hidden) document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => {
+  e.preventDefault(); document.body.classList.remove('drag');
+  const f = [...e.dataTransfer.files]; if (f.length && !$('list').hidden) addFiles(f);
+});
+addEventListener('online', () => sync());
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('list').hidden) sync(); });
+
+(async () => {
+  await store.open();
+  try {
+    for (const [k, v] of await store.all()) {
+      if (k === 'conf') conf = v;
+      else if (k === 'list') list = v;
+      else if (k.startsWith('blob:')) blobs.set(k.slice(5), v);
+      else if (k.startsWith('draft:')) drafts.set(k.slice(6), v);
+    }
+  } catch (e) { say('이 기기의 저장 내용을 읽지 못했습니다.', true); }
+  render();
+  sync();
+})();
+</script>
+</body>
+</html>
