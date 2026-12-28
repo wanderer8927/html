@@ -334,8 +334,12 @@ function applyWall() {
   }
   $('home').classList.toggle('pale', pale);
   document.documentElement.dataset.sky = (live ? ['morning', 'day'].includes(timeSlot()) : pale) ? 'day' : 'night';
+  // 밝은 배경은 바탕을 뒤에 깔고 그 위에 구름을 흘려보냄
+  const cloudy = pale && !wall.photo && !live;
+  $('clouds').hidden = !cloudy;
+  $('clouds').style.background = cloudy ? css : '';
   $('home').style.background = wall.photo
-    ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : live ? 'transparent' : css;
+    ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : live || cloudy ? 'transparent' : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
   const [a, b] = wall.photo ? photoIcons(wall.tint) : [light, dark];
   document.documentElement.style.setProperty('--icon-a', a);

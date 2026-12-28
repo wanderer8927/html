@@ -89,3 +89,16 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #panel{border-radius:26px 0 0 26px;box-shadow:-10px 0 40px #140f3840}
 #noteList li{border-radius:16px;border:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast{animation:none}button{transition:none}}
+
+/* 흘러가는 구름 (밝은 배경) */
+#clouds{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#clouds[hidden]{display:none}
+#clouds i{position:absolute;left:0;top:var(--y);width:var(--w);aspect-ratio:2;opacity:var(--a);background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 190'><defs><radialGradient id='p'><stop offset='0' stop-color='white'/><stop offset='.55' stop-color='white' stop-opacity='.75'/><stop offset='1' stop-color='white' stop-opacity='0'/></radialGradient></defs><circle cx='95' cy='105' r='47' fill='url(%23p)'/><circle cx='140' cy='82' r='65' fill='url(%23p)'/><circle cx='195' cy='72' r='72' fill='url(%23p)'/><circle cx='245' cy='92' r='57' fill='url(%23p)'/><circle cx='285' cy='108' r='40' fill='url(%23p)'/><circle cx='175' cy='112' r='62' fill='url(%23p)'/><circle cx='120' cy='115' r='45' fill='url(%23p)'/><circle cx='232' cy='115' r='50' fill='url(%23p)'/></svg>") center/contain no-repeat;transform:translateX(var(--x));animation:drift var(--t) linear infinite;animation-delay:var(--d)}
+#clouds i:nth-child(1){--y:6%;--w:420px;--a:.95;--t:90s;--d:-20s;--x:8vw}
+#clouds i:nth-child(2){--y:22%;--w:260px;--a:.8;--t:130s;--d:-95s;--x:65vw}
+#clouds i:nth-child(3){--y:40%;--w:520px;--a:.7;--t:110s;--d:-70s;--x:40vw}
+#clouds i:nth-child(4){--y:55%;--w:300px;--a:.85;--t:100s;--d:-5s;--x:-5vw}
+#clouds i:nth-child(5){--y:70%;--w:460px;--a:.65;--t:150s;--d:-110s;--x:55vw}
+#clouds i:nth-child(6){--y:14%;--w:340px;--a:.6;--t:170s;--d:-125s;--x:30vw}
+@keyframes drift{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}
+@media(prefers-reduced-motion:reduce){#clouds i{animation:none}}
