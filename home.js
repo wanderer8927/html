@@ -313,6 +313,13 @@ function photoIcons(tint) {
   const s = d && d / max > .12 ? 60 : 5;
   return [`hsl(${h} ${s}% 68%)`, `hsl(${h} ${s}% 45%)`];
 }
+// 폴더 색: 배경의 아이콘 색에 흰색을 섞어 은은하게
+function folderArt(light, dark, pale) {
+  const soft = (c, n) => `color-mix(in srgb, ${c} ${n}%, white)`;
+  const [top, bottom, back] = pale ? [soft(light, 45), soft(light, 80), light] : [soft(light, 62), light, soft(dark, 85)];
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'><defs><linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' style='stop-color:${top}'/><stop offset='1' style='stop-color:${bottom}'/></linearGradient></defs><path style='fill:${back}' d='M3 15q0-6 6-6h17q3 0 5 2l3 3q2 2 5 2h24q6 0 6 6v30H3z'/><rect x='3' y='20' width='66' height='44' rx='9' fill='url(#f)'/><path stroke='white' stroke-opacity='.6' d='M11 20.500h50'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`;
+}
 function applyWall() {
   let [, css, tint, light, dark, pale = false] = WALLS[wall.preset] || WALLS[0];
   const live = wall.auto && !wall.photo;
@@ -333,6 +340,7 @@ function applyWall() {
   const [a, b] = wall.photo ? photoIcons(wall.tint) : [light, dark];
   document.documentElement.style.setProperty('--icon-a', a);
   document.documentElement.style.setProperty('--icon-b', b);
+  document.documentElement.style.setProperty('--folder', folderArt(a, b, pale));
 }
 async function setWall(next) {
   wall = next;
