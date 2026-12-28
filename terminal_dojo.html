@@ -35,7 +35,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="term"><span id="out"></span><div id="line"><span class="p" id="ps"></span><input id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="명령 입력"></div></div>
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.2</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.3</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -57,7 +57,8 @@ function norm(p){
   if(p==="~"||p.startsWith("~/"))p=HOME+p.slice(1);
   if(!p.startsWith("/"))p=(cwd||HOME)+"/"+p;
   const o=[];for(const s of p.split("/")){if(!s||s===".")continue;if(s==="..")o.pop();else o.push(s);}
-  return "/"+o.join("/");
+  let n=root;const out=o.map(s=>{if(!n||n.t!=="d"){n=null;return s;}const k=n.c[s]?s:Object.keys(n.c).find(x=>x.toLowerCase()===s.toLowerCase())||s;n=n.c[k];return k;});
+  return "/"+out.join("/");
 }
 function get(p){
   let n=root;for(const s of norm(p).split("/").filter(Boolean)){if(!n||n.t!=="d")return null;n=n.c[s];}
@@ -68,6 +69,7 @@ function parentOf(p){const a=norm(p).split("/").filter(Boolean),name=a.pop();ret
 function fail(m){const e=new Error(m);e.sh=true;throw e;}
 function node(p,cmd){const n=get(p);if(!n)fail(cmd+": "+p+": 그런 파일이나 폴더가 없어");return n;}
 function put(p,n){const q=parentOf(p);if(!q.name||!q.dir||q.dir.t!=="d")fail(p+": 만들 수 없는 경로야");q.dir.c[q.name]=n;}
+const parentPath=p=>norm(p).split("/").slice(0,-1).join("/")||"/";
 const clone=n=>n.t==="f"?Object.assign(F(n.d),{src:n.id||n.src,o:n.o}):D(Object.fromEntries(Object.entries(n.c).map(([k,v])=>[k,clone(v)])));
 const lines=s=>{if(!s)return[];const a=s.split("\n");if(a[a.length-1]==="")a.pop();return a;};
 const join=a=>a.length?a.join("\n")+"\n":"";
@@ -124,8 +126,58 @@ function walk(p,n,fn){fn(p,n);if(n.t==="d")Object.keys(n.c).sort().forEach(k=>wa
 
 const win=p=>p===HOME||p.startsWith(HOME+"/")?("C:/Users/me"+p.slice(HOME.length)).replace(/\//g,"\\"):("C:"+p).replace(/\//g,"\\");
 const ALIAS={dir:"ls",cls:"clear",type:"cat",copy:"cp",move:"mv",ren:"mv",del:"rm",erase:"rm",md:"mkdir",rd:"rmdir"};
+const PS={"get-childitem":"ls",gci:"ls","set-location":"cd",sl:"cd",chdir:"cd","get-location":"pwd",gl:"pwd","get-content":"cat",gc:"cat",
+"copy-item":"cp",cpi:"cp","move-item":"mv",mi:"mv","rename-item":"mv",rni:"mv","remove-item":"rm",ri:"rm","select-string":"sls","new-item":"ni",
+"write-output":"echo",write:"echo","clear-host":"clear","get-history":"history",h:"history",ghy:"history","get-date":"date","get-help":"man",
+"get-command":"gcm","sort-object":"sort","measure-object":"measure","get-unique":"uniq",gu:"uniq","test-path":"test-path"};
+// -Recurse 같은 긴 매개변수를 찾아 냄 (앞 글자만 써도 됨)
+function params(words,switches,values,cmd){
+  const sw={},val={},rest=[];
+  for(let i=0;i<words.length;i++){
+    const w=words[i];
+    if(w.length<3||w[0]!=="-"){rest.push(w);continue;}
+    const q=w.slice(1).toLowerCase(),all=switches.concat(values),hit=all.filter(n=>n.startsWith(q));
+    if(!hit.length){rest.push(w);continue;}
+    const name=hit.includes(q)?q:hit[0];
+    if(switches.includes(name))sw[name]=true;
+    else{if(words[i+1]===undefined)fail(cmd+": -"+name+" 뒤에 값이 필요해");val[name]=words[++i];}
+  }
+  return{sw,val,rest};
+}
+function translate(name,words){
+  const low=name.toLowerCase();
+  if(low==="cd.."||low==="cd\\")return["cd",[low==="cd.."?"..":"/"]];
+  let cmd=Object.prototype.hasOwnProperty.call(PS,low)?PS[low]:low;
+  if(Object.prototype.hasOwnProperty.call(ALIAS,cmd))cmd=ALIAS[cmd];
+  if(cmd==="ls"){const p=params(words,["recurse","force","name","file","directory"],["path","filter"],"ls");
+    const flags=[];if(p.sw.recurse)flags.push("-R");if(p.sw.force)flags.push("-a");if(p.sw.name)flags.push("-1");if(p.sw.file)flags.push("-f");if(p.sw.directory)flags.push("-d");
+    if(p.val.filter!==undefined)flags.push("-F"+p.val.filter);
+    return[cmd,flags.concat(p.val.path!==undefined?[p.val.path]:[],p.rest)];}
+  if(cmd==="rm"||cmd==="cp"||cmd==="mv"){const p=params(words,["recurse","force"],["path","destination","newname"],cmd);
+    const flags=[];if(p.sw.recurse&&cmd!=="mv")flags.push("-r");if(p.sw.force&&cmd!=="cp")flags.push("-f");
+    return[cmd,flags.concat(["path","destination","newname"].filter(k=>p.val[k]!==undefined).map(k=>p.val[k]),p.rest)];}
+  if(cmd==="mkdir"){const p=params(words,["force"],["path"],cmd);return[cmd,(p.sw.force?["-p"]:[]).concat(p.val.path!==undefined?[p.val.path]:[],p.rest)];}
+  if(cmd==="cat"){const p=params(words,["raw"],["path","head","totalcount","tail"],cmd),files=(p.val.path!==undefined?[p.val.path]:[]).concat(p.rest);
+    const n=p.val.head!==undefined?p.val.head:p.val.totalcount;
+    if(n!==undefined)return["head",["-n",n].concat(files)];
+    if(p.val.tail!==undefined)return["tail",["-n",p.val.tail].concat(files)];
+    return[cmd,files];}
+  return[cmd,words];
+}
+function table(path,entries){
+  if(!entries.length)return"";
+  const size=n=>n.t==="f"?String(new TextEncoder().encode(n.d).length):"";
+  return"\n    Directory: "+win(path)+"\n\nMode        Length Name\n----        ------ ----\n"+
+    entries.map(([k,n])=>(n.t==="d"?"d-----":"-a----")+size(n).padStart(12)+" "+k).join("\n")+"\n";
+}
+function tree(n,prefix,files){
+  const ks=Object.keys(n.c).filter(k=>k[0]!==".").sort(),dirs=ks.filter(k=>n.c[k].t==="d"),out=[];
+  if(files){const fs=ks.filter(k=>n.c[k].t==="f");fs.forEach(k=>out.push(prefix+(dirs.length?"│   ":"    ")+k));if(fs.length)out.push(prefix+(dirs.length?"│":""));}
+  dirs.forEach((k,i)=>{const last=i===dirs.length-1;out.push(prefix+(last?"└───":"├───")+k,...tree(n.c[k],prefix+(last?"    ":"│   "),files));});
+  return out;
+}
 const HELP={
-pwd:"pwd : 지금 폴더 위치",ls:"ls [-a] [-l] [경로] : 목록 (-a 숨김 포함, -l 자세히)",cd:"cd 폴더 : 이동 (.. 위로, ~ 홈)",
+pwd:"pwd : 지금 폴더 위치",ls:"ls (dir, Get-ChildItem) [-Recurse] [-Force] [-File] [-Directory] [-Name] [-Filter *.txt] [경로] : 목록",tree:"tree [/f] [경로] : 폴더 구조 (/f 는 파일까지)",sls:"sls (Select-String) 패턴 파일 : 글자 찾기 (대소문자 무시)",findstr:"findstr [/i /n /v /s] 패턴 파일 : 글자 찾기",ni:"ni (New-Item) 이름 [-ItemType Directory] [-Value 내용] : 만들기","test-path":"Test-Path 경로 : 있는지 확인",measure:"measure [-Line -Word -Character] : 파이프로 받은 내용 세기",cd:"cd 폴더 : 이동 (.. 위로, ~ 홈)",
 mkdir:"mkdir [-p] 폴더 : 폴더 만들기",touch:"touch 파일 : 빈 파일 만들기",cat:"cat 파일 : 내용 보기",echo:"echo 글자 [> 파일] : 출력, > 는 덮어쓰기, >> 는 덧붙이기",
 cp:"cp [-r] 원본 대상 : 복사",mv:"mv 원본 대상 : 옮기기, 이름 바꾸기",rm:"rm [-r] [-f] 대상 : 삭제 (휴지통 없음)",rmdir:"rmdir 폴더 : 빈 폴더 삭제",
 head:"head [-n 수] 파일 : 앞부분",tail:"tail [-n 수] 파일 : 뒷부분",wc:"wc [-l] [-w] [-c] 파일 : 줄, 단어, 바이트 수",
@@ -141,13 +193,38 @@ man:a=>{if(!HELP[a[0]])fail("man: 설명이 없어");return HELP[a[0]]+"\n";},
 history:()=>join(hist.map((h,i)=>(i+1)+"  "+h)),
 echo:a=>a.join(" ")+"\n",
 cd:a=>{if(a.length>1)fail("cd: 인자가 너무 많아");const p=a[0]||HOME,n=node(p,"cd");if(n.t!=="d")fail("cd: "+p+": 폴더가 아니야");cwd=norm(p);return"";},
-ls:a=>{const[o,r]=opts(a,"al1","ls"),out=[],t=r.length?r:["."];
-  const fmt=(k,n)=>o.l?(n.t==="d"?"d ":"- ")+String(n.t==="f"?new TextEncoder().encode(n.d).length:0).padStart(6)+"  "+k+(n.t==="d"?"\\":""):k+(n.t==="d"?"\\":"");
-  t.forEach(p=>{const n=node(p,"ls");if(n.t==="f"){out.push(fmt(p,n));return;}
-    if(t.length>1)out.push(p+":");
-    const ks=Object.keys(n.c).filter(k=>o.a||k[0]!==".").sort(),items=ks.map(k=>fmt(k,n.c[k]));
-    if(items.length)out.push(items.join(o.l||o["1"]?"\n":"  "));});
-  return join(out);},
+ls:(a,i,last)=>{let filter=null;a=a.filter(w=>{if(w.startsWith("-F")&&w.length>2){filter=rx(w.slice(2).toLowerCase());return false;}return true;});
+  const[o,r]=opts(a,"al1Rfd","ls"),t=r.length?r:["."],out=[];
+  const pick=n=>Object.keys(n.c).filter(k=>(o.a||k[0]!==".")&&(!filter||filter.test(k.toLowerCase()))).sort((x,y)=>(n.c[x].t==="d"?0:1)-(n.c[y].t==="d"?0:1)||(x<y?-1:1))
+    .filter(k=>(!o.f||n.c[k].t==="f")&&(!o.d||n.c[k].t==="d")).map(k=>[k,n.c[k]]);
+  const show=(path,entries)=>{
+    if(last&&!o["1"])out.push(table(path,entries));
+    else out.push(join(entries.map(([k,n])=>k+(n.t==="d"&&!o["1"]?"\\":""))));
+  };
+  t.forEach(p=>{const n=node(p,"ls");if(n.t==="f"){show(parentPath(p),[[norm(p).split("/").pop(),n]]);return;}
+    const visit=(path,d)=>{show(path,pick(d));if(o.R)Object.keys(d.c).sort().forEach(k=>{if(d.c[k].t==="d"&&(o.a||k[0]!=="."))visit(path.replace(/\/$/,"")+"/"+k,d.c[k]);});};
+    visit(norm(p),n);});
+  return out.join("");},
+tree:a=>{let files=false;const r=a.filter(w=>{if(/^\/f$/i.test(w)){files=true;return false;}return!/^\/a$/i.test(w);});
+  const p=r[0]||".",n=node(p,"tree");if(n.t!=="d")fail("tree: 폴더가 아니야");
+  return join([r.length?win(norm(p)):"C:.",...tree(n,"",files)]);},
+sls:(a,i)=>{const p=params(a,["casesensitive","notmatch"],["pattern","path"],"Select-String");
+  const rest=p.rest.slice(),pat=p.val.pattern!==undefined?p.val.pattern:rest.shift();if(pat===undefined)fail("Select-String: 패턴이 필요해");
+  return CMD.grep([...(p.sw.casesensitive?[]:["-i"]),...(p.sw.notmatch?["-v"]:[]),"--",pat,...(p.val.path!==undefined?[p.val.path]:[]),...rest],i);},
+findstr:(a,i)=>{const fl=[];const r=a.filter(w=>{const m=w.match(/^\/([invs])$/i);if(!m)return true;fl.push("-"+(m[1].toLowerCase()==="s"?"r":m[1].toLowerCase()));return false;});return CMD.grep(fl.concat(r),i);},
+ni:(a,i)=>{const p=params(a,["force"],["path","name","itemtype","type","value"],"New-Item");
+  const base=p.val.path!==undefined?p.val.path:p.rest.shift(),name=p.val.name;
+  const target=name!==undefined?(base?base.replace(/[\\/]$/,"")+"/":"")+name:base;if(!target)fail("New-Item: 이름이 필요해");
+  const type=(p.val.itemtype||p.val.type||"file").toLowerCase();
+  if("directory".startsWith(type))CMD.mkdir([...(p.sw.force?["-p"]:[]),target]);
+  else{if(get(target)&&!p.sw.force)fail("New-Item: "+target+": 이미 있어");put(target,F(p.val.value===undefined?"":p.val.value+"\n"));}
+  return"";},
+"test-path":a=>{if(!a.length)fail("Test-Path: 경로가 필요해");return(get(a[a.length-1])?"True":"False")+"\n";},
+measure:(a,i)=>{const p=params(a,["line","word","character"],[],"Measure-Object"),d=i===null?"":i;
+  if(p.sw.line||p.sw.word||p.sw.character){const v=[];if(p.sw.line)v.push("Lines      : "+lines(d).length);if(p.sw.word)v.push("Words      : "+d.split(/\s+/).filter(Boolean).length);if(p.sw.character)v.push("Characters : "+d.length);return join(v);}
+  return"Count    : "+lines(d).length+"\n";},
+hostname:()=>"MY-PC\n",
+gcm:()=>join(Object.keys(CMD).concat("clear").sort()),
 mkdir:a=>{const[o,r]=opts(a,"p","mkdir");if(!r.length)fail("mkdir: 폴더 이름이 필요해");
   r.forEach(p=>{if(o.p){let cur="";norm(p).split("/").filter(Boolean).forEach(s=>{cur+="/"+s;const n=get(cur);if(!n)put(cur,D());else if(n.t!=="d")fail("mkdir: "+cur+": 파일이 이미 있어");});}
     else{if(get(p))fail("mkdir: "+p+": 이미 있어");put(p,D());}});return"";},
@@ -182,7 +259,7 @@ find:a=>{const starts=[];let name=null,type=null,i=0;
   for(;i<a.length;i+=2){if(a[i]==="-name"&&a[i+1]!==undefined)name=rx(a[i+1]);else if(a[i]==="-type"&&/^[fd]$/.test(a[i+1]))type=a[i+1];else fail("find: -name 과 -type f|d 만 지원해");}
   const out=[];(starts.length?starts:["."]).forEach(s=>walk(s,node(s,"find"),(p,n)=>{const base=p.replace(/\/$/,"").split("/").pop()||"/";if((!name||name.test(base))&&(!type||n.t===type))out.push(p);}));
   return join(out);},
-sort:(a,i)=>{const[o,r]=opts(a,"rnu","sort");let l=inputs(r,i,"sort").flatMap(x=>lines(x.d));
+sort:(a,i)=>{const p=params(a,["descending","unique"],[],"sort");a=p.rest;const[o,r]=opts(a,"rnu","sort");if(p.sw.descending)o.r=true;if(p.sw.unique)o.u=true;let l=inputs(r,i,"sort").flatMap(x=>lines(x.d));
   l.sort((x,y)=>o.n?(parseFloat(x)||0)-(parseFloat(y)||0):(x<y?-1:x>y?1:0));if(o.u)l=[...new Set(l)];if(o.r)l.reverse();return join(l);},
 uniq:(a,i)=>{const[o,r]=opts(a,"c","uniq"),g=[];inputs(r,i,"uniq").flatMap(x=>lines(x.d)).forEach(l=>{const p=g[g.length-1];if(p&&p[0]===l)p[1]++;else g.push([l,1]);});
   return join(g.map(x=>o.c?x[1]+" "+x[0]:x[0]));}
@@ -195,7 +272,9 @@ function transfer(a,cmd){
   r.forEach(s=>{const n=node(s,cmd),from=norm(s);
     if(cmd==="cp"&&n.t==="d"&&!(o.r||o.R))fail("cp: "+s+": 폴더는 -r 이 필요해");
     const to=dn&&dn.t==="d"?norm(dest)+"/"+from.split("/").pop():norm(dest);
-    if(to===from)fail(cmd+": 원본과 대상이 같아");
+    if(to===from){const leaf=dest.split(/[\\/]/).pop(),q=parentOf(from);
+      if(cmd==="mv"&&leaf.toLowerCase()===q.name.toLowerCase()&&leaf!==q.name){delete q.dir.c[q.name];q.dir.c[leaf]=n;return;}
+      fail(cmd+": 원본과 대상이 같아");}
     if(n.t==="d"&&to.startsWith(from+"/"))fail(cmd+": 자기 안으로는 못 넣어");
     if(cmd==="mv"&&(cwd===from||cwd.startsWith(from+"/")))fail("mv: 지금 들어와 있는 폴더는 못 옮겨");
     const old=get(to);if(old&&old.t!==n.t)fail(cmd+": "+dest+": 종류가 달라서 덮어쓸 수 없어");
@@ -223,7 +302,7 @@ function run(line){
 function pipeline(toks,res){
   const parts=[[]];toks.forEach(t=>t.op==="|"?parts.push([]):parts[parts.length-1].push(t));
   let input=null;
-  for(const p of parts){
+  for(const[part,p]of parts.entries()){
     const words=[];let redir=null;
     for(let i=0;i<p.length;i++){
       if(p[i].op){const f=p[++i];if(!f||f.op)fail(">: 파일 이름이 필요해");const x=expand(f);if(x.length>1)fail(">: 대상이 여러 개야");redir={file:x[0],add:p[i-1].op===">>"};}
@@ -231,11 +310,11 @@ function pipeline(toks,res){
     }
     let name=words.shift();
     if(!name)fail("명령이 빠졌어");
-    name=name.toLowerCase();if(Object.prototype.hasOwnProperty.call(ALIAS,name))name=ALIAS[name];
+    const tr=translate(name,words);name=tr[0];
     if(name==="clear"){res.clear=true;input="";continue;}
     if(!Object.prototype.hasOwnProperty.call(CMD,name))fail(name+": 없는 명령이야 (help 로 목록 확인)");
     res.used.push(name);
-    let out=CMD[name](words,input);
+    let out=CMD[name](tr[1],input,part===parts.length-1&&!redir);
     if(redir){const n=get(redir.file);if(n&&n.t==="d")fail(">: "+redir.file+": 폴더야");if(redir.file.endsWith("/"))fail(">: 만들 수 없어");
       if(n)n.d=redir.add?n.d+out:out;else put(redir.file,F(out));out="";}
     input=out;
@@ -358,9 +437,9 @@ function complete(){
   const raw=head.match(/"[^"]*$|'[^']*$|[^\s|;>&"']*$/)[0],word=raw.replace(/^["']/,"").replace(/\\/g,"/"),i=word.lastIndexOf("/"),dir=word.slice(0,i+1),base=word.slice(i+1);
   const first=/(^|[|;&])\s*$/.test(head.slice(0,head.length-raw.length))&&i<0;
   const n=first?null:get(dir||".");
-  const list=(first?Object.keys(CMD).concat("clear"):n&&n.t==="d"?Object.keys(n.c).filter(k=>base[0]==="."||k[0]!=="."):[]).filter(k=>k.startsWith(base)).sort();
+  const list=(first?Object.keys(CMD).concat("clear","Get-ChildItem","Set-Location","Get-Content","Copy-Item","Move-Item","Rename-Item","Remove-Item","New-Item","Select-String"):n&&n.t==="d"?Object.keys(n.c).filter(k=>base[0]==="."||k[0]!=="."):[]).filter(k=>k.toLowerCase().startsWith(base.toLowerCase())).sort();
   if(!list.length)return;
-  let com=list[0];list.forEach(k=>{while(!k.startsWith(com))com=com.slice(0,-1);});
+  let com=list[0];list.forEach(k=>{while(!k.toLowerCase().startsWith(com.toLowerCase()))com=com.slice(0,-1);});
   const full=list.length===1,dirHit=full&&!first&&n.c[com].t==="d";
   if(!full&&com.length<=base.length){print(list.join("  ")+"\n");return;}
   let text=dir.replace(/\//g,"\\")+com+(dirHit?"\\":"");
