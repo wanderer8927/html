@@ -260,79 +260,6 @@ const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 
 ];
 let wall = { preset: 0 };
 
-// 시간에 따라 바뀌는 배경: [파일, 팝업 색, 아이콘 밝은 색, 어두운 색]
-const SKY = {
-  dawn: ['wall-dawn.jpg', '#3d3c66', '#d8a0c0', '#8a6a9c'],
-  morning: ['wall-morning.jpg', '#28485a', '#6cc0e0', '#2f7a9c'],
-  day: ['wall-day.jpg', '#1f4a58', '#5cc8d0', '#1f7f8c'],
-  sunset: ['wall-sunset.jpg', '#4a2f55', '#ffa274', '#c8605a'],
-  evening: ['wall-evening.jpg', '#33244e', '#c890e0', '#80509c'],
-  night: ['wall-night.jpg', '#252a58', '#a0a8ff', '#5a5cc8']
-};
-const PLACE = { lat: 37.14, lon: 127.15 }; // 경기 남부
-
-// 그날의 일출·일몰 시각을 기기 시각의 분 단위로 어림 계산 (오차 몇 분)
-function sunTimes(date) {
-  const n = Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 864e5);
-  const g = 2 * Math.PI * n / 365, c = Math.cos, s = Math.sin, rad = Math.PI / 180;
-  const eq = 229.18 * (.000075 + .001868 * c(g) - .032077 * s(g) - .014615 * c(2 * g) - .040849 * s(2 * g));
-  const dec = .006918 - .399912 * c(g) + .070257 * s(g) - .006758 * c(2 * g) + .000907 * s(2 * g) - .002697 * c(3 * g) + .00148 * s(3 * g);
-  const half = Math.acos(c(90.833 * rad) / (c(PLACE.lat * rad) * c(dec)) - Math.tan(PLACE.lat * rad) * Math.tan(dec)) / rad;
-  const noon = 720 - 4 * PLACE.lon - eq - date.getTimezoneOffset();
-  return { rise: noon - 4 * half, set: noon + 4 * half };
-}
-function timeSlot(now = new Date()) {
-  const m = now.getHours() * 60 + now.getMinutes(), { rise, set } = sunTimes(now);
-  if (m < rise - 60 || m >= set + 100) return 'night';
-  if (m < rise + 30) return 'dawn';
-  if (m < 660) return 'morning';
-  if (m < set - 90) return 'day';
-  return m < set + 20 ? 'sunset' : 'evening';
-}
-
-// 달의 위상: 0 삭, 0.5 보름 (평균 삭망월 기준, 하루 안팎의 오차)
-const moonPhase = (t = Date.now()) => ((t - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1;
-
-// 저녁·밤 그림 위에 오늘 모양의 달을 그림
-async function moonSky(file, phase) {
-  const img = new Image();
-  img.src = file;
-  await img.decode();
-  const cv = document.createElement('canvas');
-  const S = cv.width = cv.height = img.naturalWidth;
-  const g = cv.getContext('2d');
-  g.drawImage(img, 0, 0);
-  const x = .72 * S, y = .3 * S, r = .036 * S, k = Math.cos(2 * Math.PI * phase), lit = (1 - k) / 2;
-  const halo = g.createRadialGradient(x, y, r, x, y, r * 5);
-  halo.addColorStop(0, `rgba(190,200,255,${.35 * lit})`);
-  halo.addColorStop(1, 'rgba(190,200,255,0)');
-  g.fillStyle = halo;
-  g.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
-  g.translate(x, y);
-  g.fillStyle = 'rgba(44,50,100,.94)' /* 그늘진 면: 뒤의 별을 가림 */;
-  g.beginPath(); g.arc(0, 0, r, 0, 2 * Math.PI); g.fill();
-  if (phase > .5) g.scale(-1, 1); // 보름 뒤에는 왼쪽이 밝음
-  g.fillStyle = '#f4f2e6';
-  g.beginPath();
-  g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
-  g.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
-  g.fill();
-  return URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9)));
-}
-const skyCss = url => `linear-gradient(#0002,#0002), url("${url}") center / cover`;
-let moon = { key: '', url: '' };
-function showMoon(file) {
-  const key = file + new Date().toDateString();
-  if (moon.key === key) return moon.url && ($('home').style.background = skyCss(moon.url));
-  if (moon.url) URL.revokeObjectURL(moon.url);
-  const next = moon = { key, url: '' };
-  moonSky(file, moonPhase()).then(url => {
-    if (moon !== next) return URL.revokeObjectURL(url);
-    next.url = url;
-    if (wall.auto && !wall.photo) applyWall();
-  }).catch(() => { moon.key = ''; });
-}
-
 // 사진의 평균 색에서 색상은 살리고 밝기를 맞춤 (무채색 사진은 회색 유지)
 function photoIcons(tint) {
   const [r, g, b] = tint.match(/\d+/g).map(v => v / 255);
@@ -343,19 +270,17 @@ function photoIcons(tint) {
 }
 function applyWall() {
   let [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
-  let slot, file;
-  if (wall.auto) {
-    slot = timeSlot();
-    [file, tint, light, dark] = SKY[slot];
-    css = skyCss(file);
-  }
+  const live = wall.auto && !wall.photo;
+  if (live) [tint, light, dark] = SKY_TINT[timeSlot()];
+  if (live) Sky.start();
+  else Sky.stop();
+  $('home').classList.toggle('live', live);
   $('home').style.background = wall.photo
-    ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : css;
+    ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : live ? 'transparent' : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
   const [a, b] = wall.photo ? photoIcons(wall.tint) : [light, dark];
   document.documentElement.style.setProperty('--icon-a', a);
   document.documentElement.style.setProperty('--icon-b', b);
-  if (slot === 'night' || slot === 'evening') showMoon(file);
 }
 async function setWall(next) {
   wall = next;

@@ -1,0 +1,202 @@
+'use strict';
+// ── 시간에 따라 움직이는 하늘 ──
+const PLACE = { lat: 37.14, lon: 127.15 }; // 경기 남부
+
+// 그날의 일출·일몰 시각을 기기 시각의 분 단위로 어림 계산 (오차 몇 분)
+function sunTimes(date) {
+  const n = Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 864e5);
+  const g = 2 * Math.PI * n / 365, c = Math.cos, s = Math.sin, rad = Math.PI / 180;
+  const eq = 229.18 * (.000075 + .001868 * c(g) - .032077 * s(g) - .014615 * c(2 * g) - .040849 * s(2 * g));
+  const dec = .006918 - .399912 * c(g) + .070257 * s(g) - .006758 * c(2 * g) + .000907 * s(2 * g) - .002697 * c(3 * g) + .00148 * s(3 * g);
+  const half = Math.acos(c(90.833 * rad) / (c(PLACE.lat * rad) * c(dec)) - Math.tan(PLACE.lat * rad) * Math.tan(dec)) / rad;
+  const noon = 720 - 4 * PLACE.lon - eq - date.getTimezoneOffset();
+  return { rise: noon - 4 * half, set: noon + 4 * half };
+}
+// 달의 위상: 0 삭, 0.5 보름 (평균 삭망월 기준, 하루 안팎의 오차)
+const moonPhase = (t = Date.now()) => ((t - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1;
+
+// 하늘 4색, 산 4겹(먼 곳부터), 안개색, 구름색, 별 밝기
+const PAL = {
+  night:   { sky: ['#0b1030', '#252a66', '#54478a', '#8a6a9c'], hill: ['#4b4684', '#302f66', '#1c1f48', '#0d1028'], haze: '#6a5a94', cloud: '#7b7fb4', star: 1 },
+  dawn:    { sky: ['#1d2b55', '#4f5a8e', '#c795a8', '#f6d0b8'], hill: ['#8a7ba0', '#5f5a86', '#3d3c66', '#22233f'], haze: '#c89cac', cloud: '#f2c0c0', star: .25 },
+  morning: { sky: ['#2f6fb0', '#6fa8d8', '#bcd8e8', '#f5e6c8'], hill: ['#6f93ad', '#4a7590', '#2f586e', '#1a3848'], haze: '#9cbccb', cloud: '#fff8ec', star: 0 },
+  day:     { sky: ['#1a56a8', '#3a84cc', '#8cc4e8', '#cfe8f4'], hill: ['#5a8aa8', '#34708a', '#1f5662', '#103638'], haze: '#8ab6c2', cloud: '#ffffff', star: 0 },
+  sunset:  { sky: ['#243b66', '#6a5a8e', '#e08a72', '#f6c58a'], hill: ['#a8607a', '#70466e', '#452f58', '#221a38'], haze: '#d08876', cloud: '#ffb08c', star: 0 },
+  evening: { sky: ['#101842', '#2e2e6c', '#7a4c86', '#d08a80'], hill: ['#5e4274', '#40305e', '#281f46', '#14122a'], haze: '#845478', cloud: '#a8729c', star: .5 }
+};
+const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+// 지금 시각의 색: 앞뒤 기준 색을 섞음
+function palette(m, { rise, set }) {
+  const keys = [[0, 'night'], [rise - 80, 'night'], [rise, 'dawn'], [rise + 100, 'morning'], [(rise + set) / 2, 'day'],
+    [set - 100, 'day'], [set - 10, 'sunset'], [set + 45, 'evening'], [set + 110, 'night'], [1440, 'night']];
+  const i = Math.max(1, keys.findIndex(k => k[0] >= m));
+  const [t0, a] = keys[i - 1], [t1, b] = keys[i];
+  const t = t1 > t0 ? (m - t0) / (t1 - t0) : 0, A = PAL[a], B = PAL[b];
+  const list = k => A[k].map((c, j) => mix(c, B[k][j], t));
+  return { sky: list('sky'), hill: list('hill'), haze: mix(A.haze, B.haze, t), cloud: mix(A.cloud, B.cloud, t), star: A.star * (1 - t) + B.star * t };
+}
+
+const Sky = (() => {
+  const layer = () => document.createElement('canvas');
+  const back = layer(), front = layer();
+  let cv, g, W = 0, H = 0, on = false, raf = 0, last = 0, stars = [], ridges = [], clouds = [], puffs = [];
+
+  const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  // 크기가 바뀔 때만 별·산·구름 모양을 새로 만듦 (같은 씨앗이라 모양은 늘 같음)
+  function build() {
+    const k = Math.min(devicePixelRatio || 1, 2);
+    W = Math.round(innerWidth * k); H = Math.round(innerHeight * k);
+    for (const c of [cv, back, front]) { c.width = W; c.height = H; }
+    const rnd = random(7);
+    stars = Array.from({ length: 700 }, () => [rnd() * W, rnd() * H * .62, (rnd() * 1.1 + .4) * k, rnd() * .65 + .25]);
+    ridges = [[5, .08, .62], [4, .07, .70], [6, .05, .79], [9, .03, .89]].map(([n, amp, base]) => {
+      const y = new Float32Array(W).fill(base * H);
+      for (let o = 0; o < 6; o++) {
+        const count = Math.max(1, Math.round(n * 2 ** o * W / Math.max(W, H)));
+        const pts = Array.from({ length: count + 1 }, () => rnd() * 2 - 1);
+        for (let x = 0; x < W; x++) {
+          const p = x / W * count, i = Math.floor(p);
+          y[x] += (pts[i] + (pts[Math.min(i + 1, count)] - pts[i]) * (p - i)) * amp * H / 1.9 ** o;
+        }
+      }
+      return { y, top: (base - amp) * H };
+    });
+    puffs = Array.from({ length: 3 }, () => {
+      const list = Array.from({ length: 14 }, (_, i) => {
+        const x = 70 + i / 13 * 260 + (rnd() - .5) * 30, mid = 1 - Math.abs(i - 6.5) / 8;
+        return [x, 125 - rnd() * 45 * mid, 28 + mid * 36 + rnd() * 12];
+      });
+      return { list, c: layer() };
+    });
+    clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: (i / 7 + rnd() * .1) % 1, y: .07 + rnd() * .4, s: .55 + rnd() * .7, a: .3 + rnd() * .25, puff: i % 3
+    }));
+  }
+
+  function moon(c, x, y, r, phase, night) {
+    const k = Math.cos(2 * Math.PI * phase), lit = (1 - k) / 2;
+    const halo = c.createRadialGradient(x, y, r, x, y, r * 5);
+    halo.addColorStop(0, `rgba(190,200,255,${.35 * lit * night})`);
+    halo.addColorStop(1, 'rgba(190,200,255,0)');
+    c.fillStyle = halo;
+    c.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+    c.save();
+    c.translate(x, y);
+    c.fillStyle = `rgba(44,50,100,${.92 * night})`; // 그늘진 면: 뒤의 별을 가림
+    c.beginPath(); c.arc(0, 0, r, 0, 2 * Math.PI); c.fill();
+    if (phase > .5) c.scale(-1, 1); // 보름 뒤에는 왼쪽이 밝음
+    c.globalAlpha = .5 + .5 * night; // 낮달은 옅게
+    c.fillStyle = '#f4f2e6';
+    c.beginPath();
+    c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+    c.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, k > 0);
+    c.fill();
+    c.restore();
+  }
+
+  // 뜬 뒤 지난 비율(0~1)로 하늘 위 자리를 정함
+  const arc = f => [(.08 + .84 * f) * W, (.7 - .52 * Math.sin(Math.PI * f)) * H];
+
+  // 하늘·해·달·산은 1분에 한 번만 다시 그림
+  function paint(now = new Date()) {
+    const m = now.getHours() * 60 + now.getMinutes(), sun = sunTimes(now), p = palette(m, sun);
+    const size = Math.min(W, H);
+    let c = back.getContext('2d');
+    const sky = c.createLinearGradient(0, 0, 0, H);
+    [0, .38, .62, .85].forEach((s, i) => sky.addColorStop(s, p.sky[i]));
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    for (const [x, y, r, a] of stars) {
+      c.globalAlpha = a * p.star; c.fillStyle = '#fff';
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    const f = (m - sun.rise) / (sun.set - sun.rise);
+    if (f > -.04 && f < 1.04) {
+      const [x, y] = arc(f), low = 1 - Math.max(0, Math.sin(Math.PI * f)); // 지평선에 가까울수록 붉게
+      const color = mix('#fffbea', '#ffc890', low ** 2);
+      const glow = c.createRadialGradient(x, y, 0, x, y, size * (.2 + .25 * low));
+      glow.addColorStop(0, color + 'b0'); glow.addColorStop(1, color + '00');
+      c.fillStyle = glow; c.fillRect(0, 0, W, H);
+      c.fillStyle = color; c.beginPath(); c.arc(x, y, size * .042, 0, 7); c.fill();
+    }
+    // 달은 위상만큼 해보다 늦게 떠서 약 12시간 떠 있다고 어림
+    const phase = moonPhase(now.getTime());
+    const up = ((m - sun.rise - phase * 1440) % 1440 + 1440) % 1440;
+    if (up < 720 && phase > .03 && phase < .97) moon(c, ...arc(up / 720), size * .036, phase, p.star);
+
+    c = front.getContext('2d');
+    c.clearRect(0, 0, W, H);
+    ridges.forEach(({ y, top }, i) => {
+      const fill = c.createLinearGradient(0, top, 0, top + H * .2);
+      fill.addColorStop(0, p.hill[i]); fill.addColorStop(1, mix(p.hill[i], p.haze, .5));
+      c.fillStyle = fill;
+      c.beginPath(); c.moveTo(0, H);
+      for (let x = 0; x < W; x++) c.lineTo(x, y[x]);
+      c.lineTo(W, y[W - 1]); c.lineTo(W, H); c.fill();
+    });
+
+    for (const { list, c: s } of puffs) {
+      s.width = 400; s.height = 200;
+      const sc = s.getContext('2d');
+      for (const [x, y, r] of list) {
+        const grad = sc.createRadialGradient(x, y, 0, x, y, r);
+        grad.addColorStop(0, p.cloud + 'e6'); grad.addColorStop(.55, p.cloud + '99'); grad.addColorStop(1, p.cloud + '00');
+        sc.fillStyle = grad; sc.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    }
+    frame();
+  }
+
+  // 구름만 움직임
+  function frame() {
+    g.drawImage(back, 0, 0);
+    const unit = Math.max(W, H) / 1366, t = Date.now() / 1000;
+    for (const c of clouds) {
+      const w = 400 * c.s * unit, span = W + w;
+      const x = (c.x * span + t * 6 * c.s * unit) % span - w;
+      g.globalAlpha = c.a;
+      g.drawImage(puffs[c.puff].c, x, c.y * H, w, w / 2);
+    }
+    g.globalAlpha = 1;
+    g.drawImage(front, 0, 0);
+    g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, W, H); // 흰 글씨가 잘 보이게
+  }
+
+  function loop(time) {
+    raf = requestAnimationFrame(loop);
+    // 초당 20번이면 충분. 홈이 안 보일 때는 그리지 않음
+    if (time - last < 50 || $('home').hidden || !$('lock').hidden) return;
+    last = time;
+    frame();
+  }
+
+  function start() {
+    cv = $('sky'); g = cv.getContext('2d');
+    cv.hidden = false;
+    if (!on) { on = true; build(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) raf = requestAnimationFrame(loop); }
+    paint();
+  }
+  function stop() {
+    if (!on) return;
+    on = false; cancelAnimationFrame(raf);
+    $('sky').hidden = true;
+  }
+  addEventListener('resize', () => { if (on) { build(); paint(); } });
+  return { start, stop };
+})();
+
+// 팝업·아이콘 색: [팝업, 밝은 색, 어두운 색]
+const SKY_TINT = {
+  dawn: ['#3d3c66', '#d8a0c0', '#8a6a9c'], morning: ['#28485a', '#6cc0e0', '#2f7a9c'],
+  day: ['#1f4a58', '#5cc8d0', '#1f7f8c'], sunset: ['#4a2f55', '#ffa274', '#c8605a'],
+  evening: ['#33244e', '#c890e0', '#80509c'], night: ['#252a58', '#a0a8ff', '#5a5cc8']
+};
+function timeSlot(now = new Date()) {
+  const m = now.getHours() * 60 + now.getMinutes(), { rise, set } = sunTimes(now);
+  if (m < rise - 60 || m >= set + 100) return 'night';
+  if (m < rise + 30) return 'dawn';
+  if (m < 660) return 'morning';
+  if (m < set - 90) return 'day';
+  return m < set + 20 ? 'sunset' : 'evening';
+}
