@@ -11,13 +11,14 @@ function el(tag, cls, text) {
 // 팝업 바깥 여백을 누르면 닫힘
 for (const box of document.querySelectorAll('dialog')) {
   let outside = false;
-  const isOut = e => {
-    const r = box.getBoundingClientRect();
-    return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
-  };
+  const isOut = e => e.target === box;
   box.addEventListener('pointerdown', e => { outside = isOut(e); });
   box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
 }
+
+$('home').addEventListener('click', e => {
+  if (!$('panel').hidden && !e.target.closest('#homeNotes')) $('panel').hidden = true;
+});
 
 // ── 길게 눌러 뜨는 메뉴 (단계별) ──
 function menu(rec) {

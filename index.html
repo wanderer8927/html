@@ -85,8 +85,12 @@ iframe.on{visibility:visible}
 .open .ico.folder{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:8px;background:#ffffff38}
 .open .ico.folder .ico{width:100%;height:100%;border-radius:4px;font-size:9px;box-shadow:none;outline:0;transform:none}
 #view{transform-origin:0 0;overflow:hidden}
-dialog,#folderPanel{border:1px solid #ffffff2e;border-radius:28px;color:#fff;background:var(--tint);background:color-mix(in srgb,var(--tint) 86%,transparent);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:0 20px 60px #0008}
-dialog{width:min(320px,90vw);padding:14px}
+.sheet,#folderPanel{border:1px solid #ffffff2e;border-radius:28px;color:#fff;background:var(--tint);background:color-mix(in srgb,var(--tint) 86%,transparent);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:0 20px 60px #0008}
+dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+dialog[open]{display:flex;align-items:center;justify-content:center}
+.sheet{width:min(320px,90vw);max-height:85vh;overflow:auto;padding:14px;cursor:auto}
+#folder{cursor:pointer}
+#folderPanel{cursor:auto}
 dialog::backdrop{background:#0005}
 .sheet-head{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;margin-bottom:10px}
 .sheet-head button{padding:6px 0;background:none;color:#fff;text-align:left}
@@ -135,10 +139,10 @@ dialog .row-btn.del{color:#ff8a80}
 </aside>
 <div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
 <div id="toasts" aria-live="polite"></div>
-<dialog id="menu"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></dialog>
-<dialog id="backupBox"><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button></dialog>
-<dialog id="wallBox"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallPhoto">사진에서 고르기</button></dialog>
+<dialog id="menu"><div class="sheet"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
+<dialog id="backupBox"><div class="sheet"><div class="title">백업</div>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button></div></dialog>
+<dialog id="wallBox"><div class="sheet"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
 <input id="wallPicker" type="file" accept="image/*" hidden>
