@@ -8,18 +8,47 @@
 <meta name="claude:search" content="기기에 있는 mp3 파일을 넣어 재생하는 음악 플레이어. 플레이리스트를 만들고 곡 순서를 바꾸며 반복과 셔플로 들을 수 있다. 목록과 하단 재생 막대로 된 MP3 플레이어 앱.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#f5f5f7;--card:#fff;--text:#17171a;--sub:#6e6e76;--line:#e3e3e8;--acc:#5b4bdb;--soft:#eceafd}
-@media(prefers-color-scheme:dark){:root{--bg:#111114;--card:#1b1b20;--text:#f1f1f4;--sub:#9a9aa4;--line:#2d2d35;--acc:#9d8fff;--soft:#2a2646}}
+:root{--bg:#f5f5f7;--card:#fff;--text:#17171a;--sub:#6e6e76;--line:#e3e3e8;--acc:#6a4fc8;--soft:#eee9fb;--grad:linear-gradient(135deg,#5446c4,#8a48b8 55%,#cc5684)}
+@media(prefers-color-scheme:dark){:root{--bg:#111114;--card:#1b1b20;--text:#f1f1f4;--sub:#9a9aa4;--line:#2d2d35;--acc:#ab97ff;--soft:#2b2645}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;flex-direction:column;height:100dvh}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 input{font:inherit;color:inherit}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 13px;white-space:nowrap}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+.btn.pri{background:var(--grad) border-box;border-color:transparent;color:#fff;font-weight:600}
+.btn:disabled{opacity:.45}
 .ico{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
+/* 다듬은 모양 */
+div.art{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%235446c4%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%238a48b8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23cc5684%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20fill%3D%22url%28%23g%29%22%20d%3D%22M0%200h100v100H0z%22/%3E%3Cg%20fill%3D%22%23fff%22%20opacity%3D%22.92%22%3E%3Crect%20x%3D%2222%22%20y%3D%2241.0%22%20width%3D%226%22%20height%3D%2218%22%20rx%3D%223%22/%3E%3Crect%20x%3D%2234%22%20y%3D%2232.0%22%20width%3D%226%22%20height%3D%2236%22%20rx%3D%223%22/%3E%3Crect%20x%3D%2247%22%20y%3D%2224.0%22%20width%3D%226%22%20height%3D%2252%22%20rx%3D%223%22/%3E%3Crect%20x%3D%2260%22%20y%3D%2235.0%22%20width%3D%226%22%20height%3D%2230%22%20rx%3D%223%22/%3E%3Crect%20x%3D%2272%22%20y%3D%2243.0%22%20width%3D%226%22%20height%3D%2214%22%20rx%3D%223%22/%3E%3C/g%3E%3C/svg%3E")}
+header h1{letter-spacing:-.3px;font-size:22px!important}
+header .btn,.tools .btn{border-radius:999px}
+main{border-top:0!important}
+nav{border-right:0!important}
+#list{background:var(--card);border-radius:18px;margin:0 12px 12px!important;padding:6px!important;list-style:none}
+.tools input{border-radius:999px!important}
+.art{background-color:var(--soft)!important;color:var(--acc)!important;border-radius:10px!important}
+.row .heart{color:var(--sub);width:34px}
+.heart.on{color:#e0527f!important}
+.heart.on svg{fill:currentColor}
+footer{border-radius:22px 22px 0 0;border-top:0!important;box-shadow:0 -4px 20px #0000001a}
+#play{background:var(--grad)!important;color:#fff!important}
+.now .meta{cursor:pointer}
+.extra{display:flex;gap:4px;align-items:center}
+.extra .ico{width:36px;height:36px}
+#sleep.on{color:var(--acc);background:var(--soft)}
+#close{display:none}
+/* 큰 재생 화면 */
+footer.big{position:fixed;inset:0;z-index:5;border-radius:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:64px 24px calc(24px + env(safe-area-inset-bottom));overflow:auto}
+footer.big>*{width:min(520px,100%)}
+footer.big .now{flex-direction:column;text-align:center;gap:14px}
+footer.big .art{width:min(320px,70vw,38vh);height:min(320px,70vw,38vh);font-size:64px;border-radius:24px!important}
+footer.big .meta{flex:none;width:100%;text-align:center}
+footer.big .meta b{font-size:22px;white-space:normal}
+footer.big #vol{max-width:240px}
+footer.big #close{display:inline-flex;position:absolute;top:14px;left:14px;width:44px}
 </style>
 </head>
 <body>
@@ -83,10 +112,15 @@ input[type=range]{flex:1;accent-color:var(--acc);min-width:0;height:28px}
 #rep.one::after{content:"1";position:absolute;right:5px;top:2px;font-size:11px;font-weight:700}
 </style>
 <footer>
+  <button class="ico" id="close" aria-label="큰 화면 닫기"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <div class="now">
-    <div class="art" id="nArt">♪</div>
+    <div class="art" id="nArt" role="button" tabindex="0" aria-label="큰 재생 화면 열기"></div>
     <div class="meta"><b id="nTitle">재생 중인 곡 없음</b><small id="nArtist">곡을 추가해 주세요</small></div>
     <input type="range" id="vol" min="0" max="1" step="0.01" value="1" aria-label="음량">
+    <div class="extra">
+      <button class="ico heart" id="nFav" aria-label="즐겨찾기" aria-pressed="false"></button>
+      <button class="ico" id="sleep" aria-label="취침 타이머"><svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></svg></button>
+    </div>
   </div>
   <div class="seek"><span id="tCur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치"><span id="tDur">0:00</span></div>
   <div class="ctl">
@@ -115,7 +149,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 const $=id=>document.getElementById(id);
 const audio=$('audio');
 let tracks=new Map(), lib=[], lists=[], view='all', ctx='all', curId=null, url=null;
-let shuffle=false, repeat=0, order=[], seeking=false, errors=0;
+let favs=new Set(), shuffle=false, repeat=0, order=[], seeking=false, errors=0;
 
 /* ---------- 저장: HTML 뷰어 안이면 뷰어에 맡기고, 아니면 IndexedDB ---------- */
 let store=null, reqNo=0; const waiting=new Map();
@@ -142,7 +176,7 @@ async function dbStore(){
   };
 }
 const put=(name,v)=>store?store.put(name,v):Promise.resolve();
-function save(){put('state',{lib,lists,shuffle,repeat}).catch(()=>toast('저장하지 못했어요. 저장 공간을 확인해 주세요.'))}
+function save(){put('state',{lib,lists,shuffle,repeat,favs:[...favs]}).catch(()=>toast('저장하지 못했어요. 저장 공간을 확인해 주세요.'))}
 
 /* ---------- ID3 태그 (제목·가수·표지) ---------- */
 function decode(b,enc){
@@ -208,7 +242,7 @@ function makeBackup(){
   const parts=[], add=b=>(parts.push(b),b.size);
   const list=lib.map(id=>{const {blob,cover,...info}=tracks.get(id);
     return {...info,size:add(blob),type:blob.type,coverSize:cover?add(cover):0,coverType:cover?.type||''}});
-  const json=new Blob([JSON.stringify({tracks:list,lists})]), len=new DataView(new ArrayBuffer(4));
+  const json=new Blob([JSON.stringify({tracks:list,lists,favs:[...favs]})]), len=new DataView(new ArrayBuffer(4));
   len.setUint32(0,json.size);
   const d=new Date(), day=[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('');
   return new File(['MPBK1',len.buffer,json,...parts],`music-backup-${day}.mpbak`,{type:'application/octet-stream'});
@@ -242,6 +276,7 @@ async function importBackup(file){
     }
     ids.set(info.id,t.id);
   }
+  for(const id of data.favs||[])if(ids.has(id))favs.add(ids.get(id));
   for(const l of data.lists){
     const songs=l.ids.map(id=>ids.get(id)).filter(Boolean), old=lists.find(x=>x.id===l.id);
     if(old)old.ids=[...new Set([...old.ids,...songs])];else lists.push({id:l.id,name:l.name,ids:songs});
@@ -253,18 +288,23 @@ async function importBackup(file){
 /* ---------- 화면 ---------- */
 const covers=new Map();
 function coverURL(t){if(!t.cover)return'';if(!covers.has(t.id))covers.set(t.id,URL.createObjectURL(t.cover));return covers.get(t.id)}
-function setArt(el,t){const u=t?coverURL(t):'';el.style.backgroundImage=u?`url("${u}")`:'';el.textContent=u?'':'♪'}
+function setArt(el,t){const u=t?coverURL(t):'';el.style.backgroundImage=u?`url("${u}")`:'';el.textContent=''}
 const fmt=s=>!isFinite(s)||s<0?'0:00':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-const idsOf=v=>v==='all'?lib:(lists.find(l=>l.id===v)||{ids:[]}).ids;
+const idsOf=v=>v==='all'?lib:v==='fav'?lib.filter(id=>favs.has(id)):(lists.find(l=>l.id===v)||{ids:[]}).ids;
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 function shown(){const q=$('search').value.trim().toLowerCase();return idsOf(view).filter(id=>{const t=tracks.get(id);return !q||(t.title+' '+t.artist+' '+t.file).toLowerCase().includes(q)})}
 
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21C5 15.500 3 12.500 3 8.800A4.800 4.800 0 0 1 12 6a4.800 4.800 0 0 1 9 2.800c0 3.700-2 6.700-9 12.200z"/></svg>';
+function toggleFav(id){if(!tracks.has(id))return;favs.has(id)?favs.delete(id):favs.add(id);save();render();syncFav()}
+function heartButton(id){const b=el('button',{className:'ico heart'+(favs.has(id)?' on':''),innerHTML:HEART,ariaLabel:'즐겨찾기',onclick:()=>toggleFav(id)});b.setAttribute('aria-pressed',favs.has(id));return b}
+function syncFav(){const on=favs.has(curId);$('nFav').innerHTML=HEART;$('nFav').classList.toggle('on',on);$('nFav').setAttribute('aria-pressed',on)}
+
 function render(){
-  $('nav').replaceChildren(...[{id:'all',name:'전체 곡',ids:lib},...lists].map(l=>
+  $('nav').replaceChildren(...[{id:'all',name:'전체 곡',ids:lib},{id:'fav',name:'♥ 즐겨찾기',ids:idsOf('fav')},...lists].map(l=>
     el('button',{className:l.id===view?'on':'',onclick:()=>{view=l.id;$('search').value='';render()}},el('span',{textContent:l.name}),el('small',{textContent:l.ids.length}))));
-  const isPl=view!=='all';
+  const isPl=lists.some(l=>l.id===view);
   for(const id of['pick','rename','delPl'])$(id).hidden=!isPl;
-  const ids=shown(), canDrag=!$('search').value.trim();
+  const ids=shown(), canDrag=!$('search').value.trim()&&view!=='fav';
   const rows=ids.map(id=>{const t=tracks.get(id);
     const art=el('div',{className:'art'});setArt(art,t);
     const li=el('li',{className:'row'+(id===curId?' cur':'')});li.dataset.id=id;
@@ -272,9 +312,9 @@ function render(){
       g.setAttribute('aria-label','순서 변경 (위아래 화살표)');
       g.onpointerdown=e=>startDrag(e,li,g);g.onkeydown=e=>{const d={ArrowUp:-1,ArrowDown:1}[e.key];if(!d)return;e.preventDefault();e.stopPropagation();move(id,d)};li.append(g)}
     li.append(art,el('button',{className:'meta',onclick:()=>playFrom(view,id)},el('b',{textContent:t.title}),el('small',{textContent:t.artist})),
-      el('span',{className:'dur',textContent:fmt(t.dur)}),el('button',{className:'ico',textContent:'⋯',ariaLabel:t.title+' 메뉴',onclick:()=>trackMenu(id)}));
+      el('span',{className:'dur',textContent:fmt(t.dur)}),heartButton(id),el('button',{className:'ico',textContent:'⋯',ariaLabel:t.title+' 메뉴',onclick:()=>trackMenu(id)}));
     return li});
-  if(!rows.length)rows.push(el('li',{className:'empty',textContent:!lib.length?'“＋ 곡 추가”를 눌러 mp3 파일을 골라 주세요. 여러 개를 한 번에 고를 수 있어요.':$('search').value?'검색 결과가 없어요':'“곡 담기”를 눌러 이 플레이리스트를 채워 주세요'}));
+  if(!rows.length)rows.push(el('li',{className:'empty',textContent:!lib.length?'“＋ 곡 추가”를 눌러 mp3 파일을 골라 주세요. 여러 개를 한 번에 고를 수 있어요.':$('search').value?'검색 결과가 없어요':view==='fav'?'곡의 하트를 누르면 여기에 모여요':'“곡 담기”를 눌러 이 플레이리스트를 채워 주세요'}));
   $('list').replaceChildren(...rows);
 }
 function move(id,d){const a=idsOf(view),i=a.indexOf(id),j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render();
@@ -306,13 +346,13 @@ function trackMenu(id){
     opt('이 곡 한 곡 반복',()=>{repeat=2;syncModes();playFrom(view,id);save()}),
     ...lists.filter(l=>!l.ids.includes(id)).map(l=>opt(`“${l.name}”에 담기`,()=>{l.ids.push(id);if(ctx===l.id)buildOrder();save();render();toast('담았어요')})),
     opt('새 플레이리스트에 담기',()=>setTimeout(()=>newList(id)))];
-  if(view!=='all')opts.push(opt('이 플레이리스트에서 빼기',()=>{const a=idsOf(view);a.splice(a.indexOf(id),1);save();render()}));
+  if(lists.some(l=>l.id===view))opts.push(opt('이 플레이리스트에서 빼기',()=>{const a=idsOf(view);a.splice(a.indexOf(id),1);save();render()}));
   opts.push(opt('앱에서 삭제 (원본 파일은 그대로)',()=>setTimeout(()=>dialog(`“${t.title}” 곡을 삭제할까요?`,[],[['취소'],['삭제',()=>removeTrack(id),true]]))));
   dialog(t.title,[el('div',{className:'opts'},...opts)],[['닫기']]);
 }
 function removeTrack(id){
-  if(id===curId){audio.pause();audio.removeAttribute('src');audio.load();curId=null;showNow()}
-  tracks.delete(id);lib=lib.filter(x=>x!==id);lists.forEach(l=>l.ids=l.ids.filter(x=>x!==id));order=order.filter(x=>x!==id);upNext=upNext.filter(x=>x!==id);
+  if(id===curId){audio.pause();audio.removeAttribute('src');audio.load();curId=null;showNow();big(false)}
+  tracks.delete(id);favs.delete(id);lib=lib.filter(x=>x!==id);lists.forEach(l=>l.ids=l.ids.filter(x=>x!==id));order=order.filter(x=>x!==id);upNext=upNext.filter(x=>x!==id);
   store?.del('track:'+id).catch(()=>{});save();render()}
 
 /* ---------- 재생 ---------- */
@@ -353,7 +393,7 @@ function toggle(){
   audio.paused?audio.play().catch(()=>{}):audio.pause();
 }
 function showNow(){
-  const t=tracks.get(curId);
+  const t=tracks.get(curId);syncFav();
   $('nTitle').textContent=t?t.title:'재생 중인 곡 없음';$('nArtist').textContent=t?t.artist:'곡을 골라 주세요';setArt($('nArt'),t);
   if(!t){$('seek').value=0;$('tCur').textContent=$('tDur').textContent='0:00'}
   if(t&&'mediaSession'in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist,artwork:t.cover?[{src:coverURL(t),type:t.cover.type}]:[]});
@@ -368,7 +408,27 @@ function syncModes(){
 
 audio.onplay=audio.onpause=syncPlay;
 audio.onplaying=()=>errors=0;
-audio.onended=()=>{if(repeat===2){audio.currentTime=0;audio.play().catch(()=>{})}else next(false)};
+let sleepAt=0, sleepEnd=false, sleepTimer;
+function setSleep(min){
+  clearTimeout(sleepTimer);sleepEnd=min==='end';sleepAt=min>0?Date.now()+min*60000:0;
+  if(sleepAt)sleepTimer=setTimeout(checkSleep,min*60000);
+  $('sleep').classList.toggle('on',sleepEnd||sleepAt>0);
+}
+function checkSleep(){if(sleepAt&&Date.now()>=sleepAt){setSleep(0);audio.pause();toast('취침 타이머로 정지했어요')}}
+audio.addEventListener('timeupdate',checkSleep);
+$('sleep').onclick=()=>{
+  const left=sleepAt?` · ${Math.ceil((sleepAt-Date.now())/60000)}분 남음`:sleepEnd?' · 이 곡까지':'';
+  dialog('취침 타이머'+left,[el('div',{className:'opts'},...[[15,'15분 뒤'],[30,'30분 뒤'],[60,'1시간 뒤'],['end','이 곡이 끝나면'],[0,'끄기']]
+    .map(([v,label])=>el('button',{textContent:label,onclick:()=>{$('dlg').close();setSleep(v);toast(v?label+' 정지해요':'타이머를 껐어요')}})))],[['닫기']]);
+};
+const big=on=>document.querySelector('footer').classList.toggle('big',on&&!!curId);
+$('nFav').onclick=()=>toggleFav(curId);
+$('nArt').onclick=$('nTitle').parentElement.onclick=()=>big(true);
+$('nArt').onkeydown=e=>{if(e.key==='Enter')big(true)};
+$('close').onclick=()=>big(false);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dlg').open)big(false)});
+
+audio.onended=()=>{if(sleepEnd){setSleep(0);audio.currentTime=0;return}if(repeat===2){audio.currentTime=0;audio.play().catch(()=>{})}else next(false)};
 audio.onerror=()=>{if(!curId)return;toast('이 파일은 재생할 수 없어요');if(++errors<sequence().length)next(true)};
 audio.ontimeupdate=()=>{if(seeking)return;const d=audio.duration;$('tCur').textContent=fmt(audio.currentTime);$('seek').value=d?audio.currentTime/d*1000:0};
 audio.ondurationchange=()=>$('tDur').textContent=fmt(audio.duration);
@@ -426,7 +486,7 @@ let toastTimer;function toast(msg){$('toast').textContent=msg;$('toast').hidden=
     const rows=await store.all();
     rows.filter(r=>r.name.startsWith('track:')).forEach(r=>tracks.set(r.value.id,r.value));
     const st=rows.find(r=>r.name==='state')?.value;
-    if(st){lib=st.lib.filter(id=>tracks.has(id));lists=st.lists;lists.forEach(l=>l.ids=l.ids.filter(id=>tracks.has(id)));shuffle=st.shuffle;repeat=st.repeat}
+    if(st){lib=st.lib.filter(id=>tracks.has(id));lists=st.lists;lists.forEach(l=>l.ids=l.ids.filter(id=>tracks.has(id)));shuffle=st.shuffle;repeat=st.repeat;favs=new Set(st.favs)}
     for(const id of tracks.keys())if(!lib.includes(id))lib.push(id);
   }catch(e){store=null;toast('이 환경에서는 저장이 안 돼요. 닫으면 목록이 사라집니다.')}
   $('addBtn').disabled=$('backup').disabled=$('newPl').disabled=false;
