@@ -146,8 +146,8 @@ async function restore(f) {
     const old = have.find(r => r.name === src.name);
     const rec = { ...src, store: src.store || {} };
     if (old) rec.id = old.id; else delete rec.id;
-    // 백업 파일만으로는 터미널 권한을 주지 않음
-    if (old?.terminal) rec.terminal = true; else delete rec.terminal;
+    // 터미널은 열 때마다 내장 파일로 덮어쓰므로, 백업의 내용이 터미널 권한으로 실행되지 않음
+    if (old?.terminal || src.terminal) rec.terminal = true; else delete rec.terminal;
     await save(rec);
   }
   mergeNotes(data.notes);

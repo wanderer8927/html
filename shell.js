@@ -175,17 +175,26 @@ function trashBox() {
   box.showModal();
 }
 
-// ── 지정, 해제, 열기 ──
-async function hideAsTerminal(rec) {
-  if (!confirm(`"${label(rec)}"을(를) 숨김 터미널로 지정할까요?\n홈에서 사라지고, 검색창에 sudo 를 치면 열립니다.\n열려 있는 동안 뷰어의 앱을 옮기고 지울 수 있으니 터미널 파일만 지정하세요.`)) return;
-  for (const other of await load()) {
-    if (other.terminal && other.id !== rec.id) { delete other.terminal; closeTab(other.id); await save(other); }
+// ── 열기: 터미널은 뷰어에 내장. 저장소의 terminal_dojo.html을 그대로 씀 ──
+async function openTerminal() {
+  let html = '';
+  try {
+    const res = await fetch('terminal_dojo.html');
+    if (res.ok) html = await res.text();
+  } catch {}
+  // 예전에 직접 올려 숨긴 터미널이 있으면 그 자리를 써서 진행 기록을 이어감
+  let rec = (await load()).find(r => r.terminal);
+  if (!rec) {
+    if (!html) return alert('터미널을 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.');
+    rec = { name: '터미널', html, store: {}, terminal: true };
+    rec.id = await save(rec);
+  } else if (html && rec.html !== html) {
+    closeTab(rec.id);
+    rec.html = html;
+    await save(rec);
   }
-  rec.terminal = true; delete rec.folder; delete rec.folderName;
-  closeTab(rec.id);
-  await save(rec);
   await render();
-  await drawFolder();
+  run(rec);
 }
 $('liveTrash').onclick = trashBox;
 $('split').onclick = () => {
@@ -193,40 +202,9 @@ $('split').onclick = () => {
   try { localStorage.setItem('hv-full', full ? '1' : '0'); } catch {}
   drawLive();
 };
-const replaceTerminal = () => {
-  const tab = tabs.get(current);
-  if (!tab?.rec.terminal) return;
-  pick($('replacePicker'), async f => {
-    tab.rec.html = decode(await f.arrayBuffer());
-    await save(tab.rec);
-    mount(tab);
-  });
-};
-const unhideTerminal = async () => {
-  const tab = tabs.get(current);
-  if (!tab?.rec.terminal || !confirm('숨김을 풀고 홈 화면에 다시 보이게 할까요?')) return;
-  delete tab.rec.terminal;
-  await save(tab.rec);
-  closeTab(tab.rec.id);
-  await home(true);
-};
-$('liveMore').onclick = () => {
-  const box = $('menu');
-  $('menuTitle').textContent = '터미널 관리';
-  $('menuBack').hidden = true;
-  $('menuItems').replaceChildren(...[['터미널 파일 교체', replaceTerminal], ['숨김 해제', unhideTerminal]].map(([text, fn]) => {
-    const b = el('button', 'row-btn', text);
-    b.onclick = () => { box.close(); fn(); };
-    return b;
-  }));
-  box.showModal();
-};
 $('search').addEventListener('input', async () => {
   if ($('search').value.trim().toLowerCase() !== 'sudo') return;
-  const rec = (await load()).find(r => r.terminal);
-  if (!rec) return;
   $('search').value = '';
   $('search').blur();
-  await render();
-  run(rec);
+  await openTerminal();
 });
