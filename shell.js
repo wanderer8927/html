@@ -146,6 +146,7 @@ function trashBox() {
   const draw = async () => {
     const gone = (await loadAll()).filter(r => r.trashed);
     $('menuTitle').textContent = '휴지통';
+    $('menuApp').replaceChildren();
     $('menuBack').hidden = true;
     const rows = gone.map(rec => {
       const b = el('button', 'row-btn', '복구: ' + label(rec));
@@ -163,12 +164,12 @@ function trashBox() {
     if (gone.length) {
       const empty = el('button', 'row-btn del', '휴지통 비우기');
       empty.onclick = async () => {
-        if (!confirm(`앱 ${gone.length}개를 완전히 지울까요? 되돌릴 수 없습니다.`)) return;
+        if (!await ask(`앱 ${gone.length}개를 완전히 지울까요?\n되돌릴 수 없습니다.`, { ok: '비우기', warn: true })) return;
         for (const rec of gone) { await req(files('readwrite').delete(rec.id)); await dropFiles(rec.id); await detachNotes(rec.id); }
         await drawLive(); await draw();
       };
       rows.push(empty);
-    } else rows.push(el('p', 'hint', '비어 있습니다.'));
+    } else rows.push(el('p', 'hint', '☾  휴지통이 비어 있어요'));
     $('menuItems').replaceChildren(...rows);
   };
   draw();
@@ -185,7 +186,7 @@ async function openTerminal() {
   // 예전에 직접 올려 숨긴 터미널이 있으면 그 자리를 써서 진행 기록을 이어감
   let rec = (await load()).find(r => r.terminal);
   if (!rec) {
-    if (!html) return alert('터미널을 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.');
+    if (!html) return say('터미널을 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.');
     rec = { name: '터미널', html, store: {}, terminal: true };
     rec.id = await save(rec);
   } else if (html && rec.html !== html) {

@@ -147,7 +147,7 @@ function pick(input, fn) {
   input.onchange = async () => {
     const f = input.files[0];
     if (!f) return;
-    try { await fn(f); } catch (err) { alert('처리하지 못했습니다: ' + err.message); }
+    try { await fn(f); } catch (err) { say('처리하지 못했습니다: ' + err.message); }
   };
   input.click();
 }
@@ -202,7 +202,7 @@ $('picker').onchange = async e => {
         || (pages.length === 1 && images.length === 1 ? images[0] : null);
       return match ? imageData(match) : '';
     };
-    if (images.length && !pages.length) alert('아이콘 그림은 html 파일과 함께 골라 주세요.');
+    if (images.length && !pages.length) say('아이콘 그림은 html 파일과 함께 골라 주세요.');
     for (const f of pages) {
       const html = decode(await f.arrayBuffer());
       const all = await load();
@@ -211,7 +211,7 @@ $('picker').onchange = async e => {
       const old = all.find(index
         ? r => r.html === html || (title && isIndex(r.fileName || 'index.html') && titleOf(r.html) === title)
         : r => (r.fileName || r.name) === f.name);
-      if (old && confirm(`"${old.name}"이(가) 이미 있습니다.\n내용만 새로 바꿀까요? (저장된 입력은 유지)\n취소하면 따로 추가합니다.`)) {
+      if (old && await ask(`"${old.name}"이(가) 이미 있습니다.\n내용만 새로 바꿀까요? (저장된 입력은 유지)\n취소하면 따로 추가합니다.`)) {
         old.html = html;
         const own = await iconFor(html);
         if (own) { old.icon = own; old.emoji = ''; old.customIcon = true; }
@@ -220,7 +220,7 @@ $('picker').onchange = async e => {
         if (tabs.has(old.id)) mount(tabs.get(old.id));
       } else {
         let name = f.name;
-        if (index) name = title || (prompt('제목이 없는 index.html입니다. 목록에 표시할 이름:', '') || '').trim() || f.name;
+        if (index) name = title || (await ask('제목이 없는 index.html입니다. 목록에 표시할 이름:', { input: '' }) || '').trim() || f.name;
         const rec = { name: unique(name, all), fileName: f.name, html, store: {} };
         const own = await iconFor(html);
         rec.icon = own || await findIcon(html);
@@ -229,7 +229,7 @@ $('picker').onchange = async e => {
       }
     }
   } catch (err) {
-    alert('파일을 저장하지 못했습니다: ' + err.message);
+    say('파일을 저장하지 못했습니다: ' + err.message);
   }
   e.target.value = '';
   render();
@@ -357,7 +357,7 @@ addEventListener('message', e => {
   const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);
   if (!tab || !e.data || e.data.key !== tab.nonce) return;
   tab.rec.store = e.data.data;
-  save(tab.rec).catch(() => alert('입력 내용을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
+  save(tab.rec).catch(() => say('입력 내용을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
 });
 
 // ── 앱이 맡기는 파일 (Blob) ── 백업에는 넣지 않음

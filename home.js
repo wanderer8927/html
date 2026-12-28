@@ -8,6 +8,26 @@ function el(tag, cls, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+// 브라우저 기본 창 대신 쓰는 묻는 창. 취소하면 null(입력) / false(확인)
+let asking = Promise.resolve();
+function ask(text, { input, cancel = true, ok = '확인', warn = false } = {}) {
+  const open = () => new Promise(done => {
+    const box = $('ask'), field = $('askInput');
+    $('askText').textContent = text;
+    field.hidden = input === undefined;
+    field.value = input ?? '';
+    $('askNo').hidden = !cancel;
+    $('askYes').textContent = ok;
+    $('askYes').className = warn ? 'warn' : '';
+    $('askNo').onclick = () => box.close();
+    box.returnValue = '';
+    box.onclose = () => done(box.returnValue === 'ok' ? (input === undefined ? true : field.value) : input === undefined ? false : null);
+    box.showModal();
+    if (input !== undefined) field.select();
+  });
+  return asking = asking.then(open, open);
+}
+const say = text => ask(text, { cancel: false });
 // 팝업 바깥 여백을 누르면 닫힘
 for (const box of document.querySelectorAll('dialog')) {
   let outside = false;
@@ -21,23 +41,46 @@ $('home').addEventListener('click', e => {
 });
 
 // ── 길게 눌러 뜨는 메뉴 (단계별) ──
+const LINE = {
+  '즐겨찾기': 'M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.400-4-3.800 5.400-.7z',
+  '즐겨찾기 해제': 'M12 4l2.4 5 5.4.7-4 3.800 1 5.4-4.800-2.700-4.800 2.700 1-5.400-4-3.800 5.400-.7zM4 4l16 16',
+  '설정': 'M4 8h9M19 8h1M4 16h1M11 16h9M16 5v6M8 13v6',
+  '폴더에서 빼기': 'M3 7h6l2 2h10v10H3zM12 17v-5M9.5 14.5L12 12l2.5 2.5',
+  '삭제': 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
+  '이름 변경': 'M5 19h4L19 9l-4-4L5 15zM13 7l4 4',
+  '파일 교체 (입력 내용 유지)': 'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
+  '아이콘': 'M4 5h16v14H4zM4 17l5-5 4 4 3-3 4 4',
+  'GitHub에서 가져오기': 'M12 4v11M8 11l4 4 4-4M5 20h14',
+  '사진에서 고르기': 'M4 5h16v14H4zM4 17l5-5 4 4 3-3 4 4',
+  '이모지 입력': 'M12 3a9 9 0 100 18 9 9 0 000-18zM8.5 14q3.500 3 7 0M9 9.500v.5M15 9.500v.5'
+};
+const lineIcon = d => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+};
 function menu(rec) {
   const box = $('menu');
   const done = async () => { await save(rec); drawTabs(); await render(); };
   const run = fn => async () => { box.close(); await fn(); };
   const page = (title, rows, back) => {
     $('menuTitle').textContent = title;
+    $('menuApp').replaceChildren(...(back ? [] : [iconEl(rec)]));
     $('menuBack').hidden = !back;
     $('menuBack').onclick = back || null;
     $('menuItems').replaceChildren(...rows.map(([text, fn, more, cls]) => {
       const b = el('button', cls || 'row-btn', text);
+      if (LINE[text]) b.prepend(lineIcon(LINE[text]));
       if (more) b.append(el('span', 'chev', '›'));
       b.onclick = more ? fn : run(fn);
       return b;
     }));
   };
-  const rename = () => {
-    const name = (prompt('새 이름', rec.name) || '').trim();
+  const rename = async () => {
+    const name = (await ask('새 이름', { input: rec.name }) || '').trim();
     if (name) { rec.name = name; renameNotes(rec); return done(); }
   };
   const replace = () => pick($('replacePicker'), async f => {
@@ -45,24 +88,24 @@ function menu(rec) {
     if (!rec.customIcon) rec.icon = await findIcon(rec.html);
     await done();
     if (tabs.has(rec.id)) mount(tabs.get(rec.id));
-    alert('파일을 교체했습니다.');
+    await say('파일을 교체했습니다.');
   });
   const icons = () => page('아이콘', [
     ['GitHub에서 가져오기', async () => {
-      const input = prompt('저장소 (아이디/저장소)', rec.repo || '');
+      const input = await ask('저장소 (아이디/저장소)', { input: rec.repo || '' });
       if (!input) return;
       try {
         await githubIcon(rec, input);
         rec.emoji = ''; rec.customIcon = true; await done();
       } catch (err) {
-        alert(err instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : err.message);
+        await say(err instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : err.message);
       }
     }],
     ['사진에서 고르기', () => pick($('iconPicker'), async f => {
       rec.icon = await shrink(f); rec.emoji = ''; rec.customIcon = true; await done();
     })],
-    ['이모지 입력', () => {
-      const v = prompt('이모지 한 글자 (비우면 원래 아이콘)', rec.emoji || '');
+    ['이모지 입력', async () => {
+      const v = await ask('이모지 한 글자 (비우면 원래 아이콘)', { input: rec.emoji || '' });
       if (v === null) return;
       rec.emoji = [...new Intl.Segmenter().segment(v.trim())][0]?.segment || '';
       if (!rec.emoji) { rec.customIcon = false; rec.icon = undefined; }
@@ -176,7 +219,7 @@ async function addToFolder(dragKey, targetKey) {
   if (!members.length) {
     const first = all.find(r => 'a' + r.id === targetKey);
     if (!first) return;
-    const name = (prompt('폴더 이름', '폴더') || '').trim() || '폴더';
+    const name = (await ask('폴더 이름', { input: '폴더' }) || '').trim() || '폴더';
     first.folder = uid(); first.folderName = name;
     await save(first);
     members = [first];
@@ -255,7 +298,10 @@ const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 
   ['숲', 'linear-gradient(160deg,#11482a,#248a4c 55%,#0b1f13)', '#1f4630', '#74d494', '#2e8a54'],
   ['노을', 'linear-gradient(160deg,#76205a,#de5836 55%,#2e1028)', '#5c2b3d', '#ffa274', '#d85f45'],
   ['분홍', 'linear-gradient(160deg,#a8307a,#ee6595 55%,#4d1945)', '#713555', '#ff9fc2', '#d35c8b'],
-  ['검정', 'linear-gradient(#000,#000)', '#2c2c2e', '#77777d', '#3a3a3f']
+  ['검정', 'linear-gradient(#000,#000)', '#2c2c2e', '#77777d', '#3a3a3f'],
+  // 마지막 값 true: 밝은 배경(낮 디자인)
+  ['구름', 'linear-gradient(170deg,#bcd6ff,#e3d8fb 52%,#ffe2ec)', '#8f86d8', '#b7a6f5', '#8a78dc', true],
+  ['새벽 안개', 'linear-gradient(170deg,#ffe5d4,#f1dbf3 50%,#cbe2ff)', '#b886c4', '#f4b0c6', '#c585bd', true]
 ];
 let wall = { preset: 0 };
 
@@ -268,12 +314,19 @@ function photoIcons(tint) {
   return [`hsl(${h} ${s}% 68%)`, `hsl(${h} ${s}% 45%)`];
 }
 function applyWall() {
-  let [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
+  let [, css, tint, light, dark, pale = false] = WALLS[wall.preset] || WALLS[0];
   const live = wall.auto && !wall.photo;
   if (live) [tint, light, dark] = SKY_TINT[timeSlot()];
   if (live) Sky.start();
   else Sky.stop();
   $('home').classList.toggle('live', live);
+  if (live) pale = false; // 움직이는 하늘 위의 글자는 늘 흰색
+  else if (wall.photo) { // 저장된 색은 평균의 45%
+    const [r, g, b] = wall.tint.match(/\d+/g).map(v => v / .45 / 255);
+    pale = .299 * r + .587 * g + .114 * b > .65;
+  }
+  $('home').classList.toggle('pale', pale);
+  document.documentElement.dataset.sky = (live ? ['morning', 'day'].includes(timeSlot()) : pale) ? 'day' : 'night';
   $('home').style.background = wall.photo
     ? `linear-gradient(#0001,#0001), url("${wall.photo}") center / cover` : live ? 'transparent' : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
@@ -285,7 +338,7 @@ async function setWall(next) {
   wall = next;
   applyWall();
   try { await req(meta('readwrite').put(wall, 'wallpaper')); }
-  catch { alert('배경화면을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); }
+  catch { say('배경화면을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); }
 }
 // 사진은 화면에 필요한 크기로 줄이고, 평균 색을 어둡게 해서 팝업 색으로 씀
 async function photoWall(file) {

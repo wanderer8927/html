@@ -1,0 +1,91 @@
+/* 뷰어 디자인: 배경에 따라 밤(night) / 낮(day) */
+:root{--glass:color-mix(in srgb,var(--tint) 80%,transparent);--ink:#f4f1ff;--soft:#c9c3ea;--row:#ffffff14;--row-on:#ffffff2b;--edge:#ffffff24;--accent:#c3b2ff;--accent-ink:#241c4d;--danger:#ffc4d3;--danger-bg:#ff7fa62b;--bg:#17142f;--card:#242048;--fg:#f4f1ff;--sub:#a9a3cc;--line:#ffffff18;--shade:#0c0a2066;color-scheme:dark}
+:root[data-sky=day]{--glass:color-mix(in srgb,#fff 84%,var(--tint) 6%);--ink:#39335e;--soft:#7d77a0;--row:#6f63b812;--row-on:#6f63b829;--edge:#ffffffd0;--accent:#7b68d8;--accent-ink:#fff;--danger:#b03f66;--danger-bg:#e2648c1f;--bg:#f4f2fc;--card:#fff;--fg:#39335e;--sub:#8b85ac;--line:#6f63b821;--shade:#4b41852e;color-scheme:light}
+body{-webkit-font-smoothing:antialiased;font-family:ui-rounded,-apple-system,sans-serif}
+button{border-radius:14px;background:var(--accent);color:var(--accent-ink);transition:transform .12s,background .2s}
+button:active{transform:scale(.96)}
+button.sub{background:transparent;color:var(--accent)}
+button.del,button.sub.del{color:var(--danger)}
+input,select,textarea{border-radius:14px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 팝업 */
+dialog::backdrop{background:var(--shade);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.sheet,#folderPanel{background:var(--glass);color:var(--ink);border:1px solid var(--edge);border-radius:30px;box-shadow:0 24px 70px #140f3855,inset 0 1px 0 #ffffff26;-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);animation:float-in .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes float-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
+.sheet{width:min(320px,90vw);padding:16px;outline:0}
+.title,#menuTitle{font-weight:600;font-size:17px}
+.sheet-head button{background:none;color:var(--accent);font-size:15px}
+#menuApp{display:flex;justify-content:center;margin:0 0 10px}
+#menuApp .ico{width:60px;height:60px;border-radius:17px;box-shadow:0 6px 18px #140f3840}
+#menuApp:empty{display:none}
+/* 메뉴는 한 덩어리 카드, 삭제만 따로 */
+#menuItems{display:flex;flex-direction:column}
+dialog .row-btn{display:flex;align-items:center;justify-content:flex-start;gap:12px;margin:0;padding:13px 16px;background:var(--row);color:var(--ink);border-radius:0;font-size:16px}
+dialog .row-btn:active{background:var(--row-on);transform:none}
+dialog .row-btn+.row-btn{border-top:1px solid var(--line)}
+dialog .row-btn:first-of-type{border-radius:18px 18px 0 0}
+dialog .row-btn:last-of-type{border-radius:0 0 18px 18px}
+dialog .row-btn:only-of-type{border-radius:18px}
+dialog .row-btn svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
+#menuItems .row-btn.del{margin-top:10px;border:0;border-radius:18px;background:var(--danger-bg);color:var(--danger)}
+#menuItems .row-btn:has(+.del){border-radius:0 0 18px 18px}
+#menuItems .row-btn:first-child:has(+.del){border-radius:18px}
+#menuItems .row-btn.del svg{stroke:var(--danger)}
+.hint{color:var(--soft);opacity:1;margin-top:10px}
+
+/* 묻는 창 */
+#ask .sheet{text-align:center;padding:22px 18px 16px}
+#askText{margin:0 4px 16px;white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}
+#askInput{width:100%;margin:0 0 14px;text-align:center;background:var(--row);border:1px solid var(--line);color:var(--ink)}
+#askBtns{display:flex;gap:10px}
+#askBtns button{flex:1;padding:12px}
+#askBtns .no{background:var(--row);color:var(--ink)}
+#askBtns .warn{background:var(--danger-bg);color:var(--danger)}
+
+/* 폴더 창 */
+#folder{background:var(--shade);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#folderPanel{display:flex;flex-direction:column;align-items:center;padding:20px 18px 18px}
+#folderName{color:var(--ink);background:none;border:0}
+#folderList{align-self:stretch;margin:14px 0;min-height:96px}
+#folderList:empty{display:flex;align-items:center;justify-content:center}
+#folderList:empty::after{content:"☾  아직 비어 있어요";color:var(--soft);font-size:14px}
+#folderList:empty~.hint{display:none}
+#folderList .open,#folderList .name{color:var(--ink);text-shadow:none}
+#folderDelete{display:block;width:auto;margin:0;padding:9px 20px;border-radius:999px;background:var(--danger-bg);color:var(--danger);font-size:14px;text-align:center}
+#folderDelete[hidden]{display:none}
+#folderPanel .hint{margin-top:4px}
+
+/* 홈 */
+#home{color:#fff}
+.tools input,.tools select{background-color:var(--row);border:1px solid var(--edge);border-radius:999px;color:#fff;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.tools select{background-color:#ffffff24}
+.open .ico{box-shadow:0 8px 20px #0c082640}
+#dock{padding:12px 16px;border-radius:32px;background:#ffffff1f;border:1px solid #ffffff2b;box-shadow:0 14px 40px #0c08264d}
+#dock b{border-radius:18px;box-shadow:inset 0 1px 0 #ffffff59,0 4px 12px #0c082633}
+#home.pale{color:#39335e;text-shadow:none}
+#home.pale .open,#home.pale #dock button{color:#39335e;text-shadow:none}
+#home.pale .name{text-shadow:0 1px 6px #fff}
+#home.pale #empty,#home.pale #status{color:#6c668f}
+#home.pale .tools input,#home.pale .tools select{background-color:#ffffffa8;color:#39335e}
+#home.pale .tools input::placeholder{color:#8b85ac}
+#home.pale .tools select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237d77a0' stroke-width='2'/%3E%3C/svg%3E")}
+#home.pale #dock{background:#ffffff8c;border-color:#fff;box-shadow:0 14px 40px #5b4f9a26}
+.toast{background:var(--glass);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 10px 30px #140f3840;animation:float-in .28s}
+.toast button{background:var(--row-on);color:var(--accent)}
+
+/* 앱 화면·터미널 미리보기·노트 */
+.bar{background:var(--bg);height:44px}
+.bar button.sub{border-radius:12px}
+#split{font-size:14px;background:var(--row);padding:5px 12px;border-radius:999px}
+#split[hidden]{display:none}
+.tab{border-radius:12px}
+.tab.on{background:var(--row-on)}
+.livehead strong{padding-left:4px}
+#liveTrash{font-size:13px;background:var(--row);border-radius:999px;padding:6px 14px}
+.livedir{border-radius:20px;background:var(--card);box-shadow:0 6px 18px #140f3814}
+@keyframes changed{0%,60%{box-shadow:0 0 0 3px var(--accent);background:var(--row-on)}}
+#panel{border-radius:26px 0 0 26px;box-shadow:-10px 0 40px #140f3840}
+#noteList li{border-radius:16px;border:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast{animation:none}button{transition:none}}

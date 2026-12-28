@@ -6,7 +6,7 @@ const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
 const saveNotes = () => req(meta('readwrite').put(groups, 'notes'))
-  .catch(() => alert('노트를 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
+  .catch(() => say('노트를 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
 async function loadNotes() { groups = (await req(meta('readonly').get('notes'))) || []; }
 function renameNotes(rec) {
   const g = groups.find(x => x.fileId === rec.id);
@@ -60,8 +60,8 @@ function drawNotes() {
       b.className = 'sub'; b.textContent = text; b.onclick = fn; return b;
     };
     li.append(box, body,
-      btn('수정', () => { const t = (prompt('내용 수정', it.text) || '').trim(); if (t) { it.text = t; saveNotes(); drawNotes(); } }),
-      btn('삭제', () => { if (confirm('이 항목을 삭제할까요?')) { g.items = g.items.filter(x => x !== it); saveNotes(); drawNotes(); } }));
+      btn('수정', async () => { const t = (await ask('내용 수정', { input: it.text }) || '').trim(); if (t) { it.text = t; saveNotes(); drawNotes(); } }),
+      btn('삭제', async () => { if (await ask('이 항목을 삭제할까요?', { ok: '삭제', warn: true })) { g.items = g.items.filter(x => x !== it); saveNotes(); drawNotes(); } }));
     return li;
   }));
 }
@@ -78,23 +78,23 @@ $('noteSave').onclick = () => {
   delete drafts[groupId];
   saveNotes(); drawNotes();
 };
-$('noteAddApp').onclick = () => {
-  const name = (prompt('노트를 만들 앱 이름') || '').trim();
+$('noteAddApp').onclick = async () => {
+  const name = (await ask('노트를 만들 앱 이름', { input: '' }) || '').trim();
   if (!name) return;
   const g = { id: uid(), name, fileId: null, items: [] };
   groups.push(g); groupId = g.id; saveNotes(); drawNotes();
 };
-$('noteDelApp').onclick = () => {
+$('noteDelApp').onclick = async () => {
   const g = group();
-  if (!confirm(`"${g.name}" 노트 ${g.items.length}개를 삭제할까요?`)) return;
+  if (!await ask(`"${g.name}" 노트 ${g.items.length}개를 삭제할까요?`, { ok: '삭제', warn: true })) return;
   groups = groups.filter(x => x !== g); groupId = groups[0]?.id ?? null; saveNotes(); drawNotes();
 };
 $('noteHide').onclick = () => { hideDone = !hideDone; drawNotes(); };
 $('noteCopy').onclick = async () => {
   const g = group(), open = g.items.filter(i => !i.done);
-  if (!open.length) return alert('남은 항목이 없습니다.');
+  if (!open.length) return say('남은 항목이 없습니다.');
   const text = `[${g.name}] 고칠 점\n` + open.map((i, n) => `${n + 1}. ${i.text}`).join('\n');
-  try { await navigator.clipboard.writeText(text); alert('복사했습니다.'); }
+  try { await navigator.clipboard.writeText(text); say('복사했습니다.'); }
   catch { prompt('아래 내용을 복사해 주세요', text); }
 };
 
@@ -133,13 +133,13 @@ async function restore(f) {
   if (data && isNotes(data.apps)) { // 수정노트 백업
     mergeNotes(data.apps);
     await saveNotes();
-    return alert('수정노트의 메모를 가져왔습니다.');
+    return say('수정노트의 메모를 가져왔습니다.');
   }
   const okFile = r => r && typeof r.name === 'string' && typeof r.html === 'string';
   if (!data || data.app !== 'html-viewer' || !Array.isArray(data.files) || !data.files.every(okFile) || !isNotes(data.notes)) {
-    return alert('백업 파일이 아닙니다.');
+    return say('백업 파일이 아닙니다.');
   }
-  if (!confirm(`앱 ${data.files.length}개를 불러올까요?\n이름이 같은 앱은 백업 내용으로 바뀝니다.`)) return;
+  if (!await ask(`앱 ${data.files.length}개를 불러올까요?\n이름이 같은 앱은 백업 내용으로 바뀝니다.`)) return;
   for (const id of [...tabs.keys()]) closeTab(id);
   const have = await loadAll();
   for (const src of data.files) {
@@ -158,5 +158,5 @@ async function restore(f) {
   }
   if (data.wallpaper) await setWall(data.wallpaper);
   await render();
-  alert('불러왔습니다.');
+  say('불러왔습니다.');
 }

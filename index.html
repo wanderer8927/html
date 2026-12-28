@@ -139,6 +139,7 @@ dialog .row-btn.del{color:#ff8a80}
 #sky[hidden]{display:none}
 #home.live{text-shadow:0 1px 4px #0009}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <form id="lock" autocomplete="off"><input id="code" autofocus type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="입력란"></form>
@@ -167,10 +168,11 @@ dialog .row-btn.del{color:#ff8a80}
 </aside>
 <div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><button class="row-btn del" id="folderDelete" hidden>빈 폴더 삭제</button><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
 <div id="toasts" aria-live="polite"></div>
-<dialog id="menu"><div class="sheet"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
-<dialog id="backupBox"><div class="sheet"><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v28</p></div></dialog>
-<dialog id="wallBox"><div class="sheet"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
+<dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
+<dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v29</p></div></dialog>
+<dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
+<dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
 <input id="wallPicker" type="file" accept="image/*" hidden>
