@@ -24,7 +24,12 @@ h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 .fill{background:var(--blue);color:#fff;border-radius:10px;padding:9px 14px}
 input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 #q{margin:0 12px;width:auto}
-#msg{padding:6px 16px;font-size:13px;color:var(--sub);min-height:30px}
+.bar{display:flex;align-items:center;justify-content:space-between}
+.bar button{font-size:14px}
+.foot{padding:4px 12px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#bDelSel{color:var(--red)}
+.ext.on{background:var(--blue);color:#fff;font-size:20px}
+#msg{flex:1;min-width:0;padding:6px 16px;font-size:13px;color:var(--sub);min-height:30px}
 #msg.err{color:var(--red)}
 main{flex:1;overflow:auto;padding:0 12px calc(20px + env(safe-area-inset-bottom))}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
@@ -54,8 +59,9 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
 <div class="page" id="list">
   <header><h1>파일함</h1><button id="bSet">설정</button><button id="bSync">새로고침</button><button id="bNew">새 메모</button><button id="bUp" class="fill">올리기</button></header>
   <input id="q" type="search" placeholder="파일 검색">
-  <div id="msg" role="status"></div>
+  <div class="bar"><div id="msg" role="status"></div><button id="bSel">선택</button></div>
   <main><ul id="items"></ul><div class="empty" id="empty"></div></main>
+  <div class="bar foot" id="selbar" hidden><button id="bAll">전체 선택</button><button id="bDelSel" disabled>삭제</button></div>
   <input id="pick" type="file" multiple hidden>
 </div>
 <div class="page" id="doc" hidden>
@@ -80,7 +86,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.0</div>
+  <div id="ver">v1.1</div>
 </dialog>
 <script>
 'use strict';
@@ -147,6 +153,8 @@ const blobs = new Map();     // sha → Blob (받아 둔 내용)
 const drafts = new Map();    // name → {text, base(sha|null)}  아직 못 올린 수정
 let cur = null;              // 열린 파일 {name, sha, size, text, dirty}
 let url = null;              // 미리보기 주소
+let picked = null;           // 선택 모드일 때 고른 이름들
+let shown = [];              // 목록에 보이는 이름들
 
 const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
 const dsay = (t, err) => { $('dmsg').textContent = t; $('dmsg').style.color = err ? 'var(--red)' : 'var(--sub)'; };
@@ -239,13 +247,29 @@ function render() {
   const names = new Map(list.map(f => [f.name, f]));
   for (const [name, d] of drafts) if (!names.has(name)) names.set(name, { name, sha: null, size: new Blob([d.text]).size });
   const rows = [...names.values()].filter(f => f.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  shown = rows.map(f => f.name);
+  if (picked) for (const n of [...picked]) if (!names.has(n)) picked.delete(n);
+  $('bSel').textContent = picked ? '취소' : '선택';
+  $('bSel').hidden = !picked && !names.size;
+  $('selbar').hidden = !picked;
+  if (picked) { $('bDelSel').disabled = !picked.size; $('bDelSel').textContent = picked.size ? `${picked.size}개 삭제` : '삭제'; }
   $('items').replaceChildren(...rows.map(f => {
     const li = document.createElement('li'), b = document.createElement('button');
     const i = document.createElement('span'), g = document.createElement('span'), n = document.createElement('span'), m = document.createElement('span');
     i.className = 'ext'; i.textContent = ext(f.name).slice(0, 4) || '파일';
     g.className = 'grow'; n.className = 'name'; n.textContent = f.name;
     m.className = 'meta'; m.textContent = fmt(f.size) + (drafts.has(f.name) ? ' · 올리기 대기' : blobs.has(f.sha) ? ' · 오프라인 가능' : '');
-    g.append(n, m); b.append(i, g); li.append(b); b.onclick = () => openFile(f);
+    g.append(n, m); b.append(i, g); li.append(b);
+    if (picked) {
+      const on = picked.has(f.name);
+      if (on) { i.classList.add('on'); i.textContent = '✓'; }
+      b.setAttribute('aria-pressed', on);
+    }
+    b.onclick = () => {
+      if (!picked) return openFile(f);
+      picked.delete(f.name) || picked.add(f.name);
+      render();
+    };
     return li;
   }));
   $('items').hidden = !rows.length;
@@ -367,7 +391,30 @@ async function remove(f) {
   list = list.filter(x => x.name !== f.name); await saveList();
 }
 
+async function removePicked() {
+  const names = [...picked];
+  if (!names.length || !confirm(`파일 ${names.length}개를 삭제할까요?`)) return;
+  $('bDelSel').disabled = $('bSel').disabled = true;
+  let done = 0; const bad = [];
+  for (const name of names) {
+    say(`삭제 중 (${done + 1}/${names.length})`);
+    try {
+      const f = list.find(x => x.name === name);
+      if (f) await remove(f);
+      drafts.delete(name); await store.del('draft:' + name);
+      picked.delete(name); done++;
+    } catch (e) { bad.push(`${name}: ${e.message}`); if (e.offline || e.status === 401) break; }
+  }
+  $('bSel').disabled = false;
+  if (!bad.length) picked = null;
+  render();
+  say(bad.length ? bad.join(' / ') : `${done}개를 삭제했습니다.`, bad.length > 0);
+}
+
 /* ── 버튼 ── */
+$('bSel').onclick = () => { picked = picked ? null : new Set(); render(); };
+$('bAll').onclick = () => { const all = shown.every(n => picked.has(n)); for (const n of shown) all ? picked.delete(n) : picked.add(n); render(); };
+$('bDelSel').onclick = removePicked;
 $('bUp').onclick = () => conf ? $('pick').click() : openSettings();
 $('pick').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addFiles(f); };
 $('bSync').onclick = () => conf ? sync() : openSettings();
