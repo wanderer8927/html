@@ -112,9 +112,9 @@ async function render() {
   // 검색 중에는 폴더를 풀어서 앱만 보여 줌
   const tiles = [];
   const members = new Map();
-  for (const r of all) if (r.folder && !q) members.set(r.folder, [...(members.get(r.folder) || []), r]);
+  for (const r of all) if (r.folder && !r.term && !q) members.set(r.folder, [...(members.get(r.folder) || []), r]);
   for (const r of all) {
-    if (!r.name.toLowerCase().includes(q)) continue;
+    if (!r.name.toLowerCase().includes(q) || (r.term && !q)) continue; // Terminal 안의 앱은 폴더에 모음
     const group = members.get(r.folder);
     if (!group || (group.length < 2 && !pinned(r.folder))) tiles.push({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
   }
@@ -125,6 +125,12 @@ async function render() {
       opened: Math.max(...group.map(r => r.opened || 0)), order: Math.floor(group[0].order ?? 1e9) });
   }
   if (!q) for (const d of dirs) if (!members.has(d.id)) tiles.push({ id: d.id, group: [], name: d.name, opened: 0, order: d.order ?? 1e9 });
+  // 터미널을 한 번이라도 열었으면 Terminal 폴더를 둠
+  if (!q && (await load()).some(r => r.terminal || r.term)) {
+    const inside = all.filter(r => r.term && !r.terminal).sort(byOrder);
+    tiles.push({ id: TERM, group: inside, name: 'Terminal', opened: Math.max(0, ...inside.map(r => r.opened || 0)),
+      order: (await req(meta('readonly').get('termorder'))) ?? 1e9 });
+  }
   tiles.sort(manual
     ? byOrder
     : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
@@ -334,6 +340,7 @@ async function home(yes) {
   if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
   const rec = tabs.get(current)?.rec;
   $('home').hidden = false;
+  $('proxy').blur();
   for (const [id, t] of [...tabs]) if (t.rec.terminal) closeTab(id); // 홈에 오면 터미널은 닫힘
   await render();
   if (await zoomView(homeIcon(rec), false) === false) return; // 닫는 중에 다시 열었으면 유지

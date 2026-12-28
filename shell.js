@@ -1,7 +1,11 @@
 'use strict';
-// ── 숨김 터미널: 검색창에 sudo → 분할 화면, 뷰어의 앱을 폴더·파일처럼 다룸 ──
+// ── 숨김 터미널: 검색창에 terminal → 분할 화면, 뷰어의 앱을 폴더·파일처럼 다룸 ──
 const loadDirs = async () => (await req(meta('readonly').get('dirs'))) || []; // 터미널에서 다룬 폴더 (비어도 유지)
 const saveDirs = list => req(meta('readwrite').put(list, 'dirs'));
+// 터미널은 홈의 "Terminal" 폴더(rec.term) 안만 다룸. 그 안의 하위 폴더 목록은 따로 저장
+const TERM = 'TERM';
+const loadTermDirs = async () => (await req(meta('readonly').get('termdirs'))) || [];
+const saveTermDirs = list => req(meta('readwrite').put(list, 'termdirs'));
 const shellName = s => s.normalize('NFC').replace(/\//g, '∕');
 // 겹치는 이름은 "이름 2.html"처럼
 function freeName(name, taken) {
@@ -12,14 +16,12 @@ function freeName(name, taken) {
 }
 
 async function snapshot() {
-  const all = (await load()).filter(r => !r.terminal).sort(byOrder);
-  const pinned = await loadDirs();
+  const all = (await load()).filter(r => r.term && !r.terminal).sort(byOrder);
+  const pinned = await loadTermDirs();
   const groups = new Map(pinned.map(d => [d.id, { id: d.id, name: d.name, recs: [] }]));
-  const counts = new Map();
-  for (const r of all) if (r.folder) counts.set(r.folder, (counts.get(r.folder) || 0) + 1);
   const root = [];
   for (const r of all) {
-    if (r.folder && !groups.has(r.folder) && counts.get(r.folder) > 1) groups.set(r.folder, { id: r.folder, name: r.folderName || '폴더', recs: [] });
+    if (r.folder && !groups.has(r.folder)) groups.set(r.folder, { id: r.folder, name: r.folderName || '폴더', recs: [] });
     const g = groups.get(r.folder);
     if (g) { g.recs.push(r); g.name = r.folderName || g.name; } else root.push(r);
   }
@@ -39,14 +41,17 @@ async function applyTree(want) {
   const shown = new Map([...before.root, ...before.dirs.flatMap(d => d.apps)].map(a => [a.id, a.name]));
   const all = await load();
   const byId = new Map(all.filter(r => shown.has(r.id)).map(r => [r.id, r]));
-  const oldDirs = await loadDirs();
+  const oldDirs = await loadTermDirs();
   const dirs = want.dirs.map(d => {
     const known = before.dirs.find(x => x.id === d.id);
     return { id: known ? d.id : uid(), name: String(d.name), apps: d.apps, order: oldDirs.find(x => x.id === d.id)?.order };
   });
   const items = [...want.root.map(a => [a, null]), ...dirs.flatMap(d => d.apps.map(a => [a, d]))];
   const kept = items.filter(([a]) => byId.has(a.id));
-  const taken = new Set(kept.filter(([a]) => a.name === shown.get(a.id)).map(([a]) => byId.get(a.id).name));
+  const taken = new Set([ // Terminal 밖의 앱 이름과도 겹치지 않게
+    ...all.filter(r => !shown.has(r.id)).map(r => r.name),
+    ...kept.filter(([a]) => a.name === shown.get(a.id)).map(([a]) => byId.get(a.id).name)
+  ]);
   const notes = [];
   const rename = name => {
     const out = freeName(name, taken); taken.add(out);
@@ -54,6 +59,7 @@ async function applyTree(want) {
     return out;
   };
   const place = (rec, d) => {
+    rec.term = true;
     if (d) { rec.folder = d.id; rec.folderName = d.name; }
     else { delete rec.folder; delete rec.folderName; }
   };
@@ -82,7 +88,7 @@ async function applyTree(want) {
     await save(rec);
     closeTab(id);
   }
-  await saveDirs(dirs.map(({ id, name, order }) => ({ id, name, order })));
+  await saveTermDirs(dirs.map(({ id, name, order }) => ({ id, name, order })));
   await render();
   await drawLive();
   return { notes };
@@ -93,7 +99,9 @@ addEventListener('message', async e => {
   const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);
   if (!tab || !tab.rec.terminal || !m || m.viewerShell !== 1) return; // 숨김 터미널로 지정한 앱만
   const win = e.source;
+  if (m.op === 'value') { $('proxy').value = String(m.value); return; }
   const reply = data => win.postMessage({ viewerShell: 1, req: m.req, ...data }, '*');
+  if (m.op === 'tree' && $('proxy').value) typed();
   try {
     if (m.op === 'tree') reply({ ok: true, result: await snapshot() });
     else if (m.op === 'apply') reply({ ok: true, result: await applyTree(m.tree) });
@@ -154,7 +162,7 @@ function trashBox() {
         const live = await load();
         rec.name = freeName(rec.name, new Set(live.map(r => r.name)));
         delete rec.trashed;
-        const dir = (await loadDirs()).find(d => d.id === rec.folder);
+        const dir = (await (rec.term ? loadTermDirs() : loadDirs())).find(d => d.id === rec.folder);
         if (dir) rec.folderName = dir.name;
         else if (!live.some(r => r.folder === rec.folder)) { delete rec.folder; delete rec.folderName; }
         await save(rec); await render(); await drawLive(); await draw();
@@ -204,8 +212,27 @@ $('split').onclick = () => {
   drawLive();
 };
 $('search').addEventListener('input', async () => {
-  if ($('search').value.trim().toLowerCase() !== 'sudo') return;
+  if ($('search').value.trim().toLowerCase() !== 'terminal') return;
   $('search').value = '';
-  $('search').blur();
+  $('proxy').value = '';
+  $('proxy').focus(); // 누른 직후에 옮겨야 아이패드에서도 입력이 이어짐
   await openTerminal();
+});
+
+// ── 누르지 않아도 바로 입력: 뷰어의 숨은 입력란에 친 글자를 터미널로 전달 ──
+// 터미널 화면을 누르면 커서가 터미널 안으로 옮겨가고 이 입력란은 쓰이지 않음
+const toTerm = data => {
+  const tab = tabs.get(current);
+  if (!tab?.rec.terminal || $('view').hidden) return $('proxy').blur();
+  tab.frame.contentWindow.postMessage({ viewerShell: 1, op: 'key', ...data }, '*');
+};
+const typed = () => toTerm({ value: $('proxy').value, caret: $('proxy').selectionStart });
+$('proxy').addEventListener('input', typed);
+$('proxy').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) typed(); });
+$('proxy').addEventListener('keydown', e => {
+  if (e.isComposing || !['Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) return;
+  e.preventDefault();
+  typed();
+  toTerm({ key: e.key });
+  if (e.key === 'Enter') $('proxy').value = '';
 });

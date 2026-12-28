@@ -102,7 +102,7 @@ $('noteCopy').onclick = async () => {
 $('backup').onclick = () => $('backupBox').showModal();
 $('export').onclick = async () => {
   $('backupBox').close();
-  const data = { app: 'html-viewer', version: 1, files: await loadAll(), notes: groups, wallpaper: wall, dirs: await loadDirs() };
+  const data = { app: 'html-viewer', version: 1, files: await loadAll(), notes: groups, wallpaper: wall, dirs: await loadDirs(), termDirs: await loadTermDirs() };
   const name = `html-viewer-backup-${new Date().toLocaleDateString('sv')}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
   // 아이패드에서는 공유 창의 "파일에 저장"을 사용
@@ -155,6 +155,10 @@ async function restore(f) {
   if (Array.isArray(data.dirs)) {
     const dirs = await loadDirs();
     await saveDirs([...dirs, ...data.dirs.filter(d => d && d.id && d.name && !dirs.some(x => x.id === d.id))]);
+  }
+  if (Array.isArray(data.termDirs)) {
+    const dirs = await loadTermDirs();
+    await saveTermDirs([...dirs, ...data.termDirs.filter(d => d && d.id && d.name && !dirs.some(x => x.id === d.id))]);
   }
   if (data.wallpaper) await setWall(data.wallpaper);
   await render();
