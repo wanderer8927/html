@@ -2,18 +2,60 @@
 // ── 시간에 따라 움직이는 하늘 ──
 const PLACE = { lat: 37.14, lon: 127.15 }; // 경기 남부
 
-// 그날의 일출·일몰 시각을 기기 시각의 분 단위로 어림 계산 (오차 몇 분)
-function sunTimes(date) {
-  const n = Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 1)) / 864e5);
-  const g = 2 * Math.PI * n / 365, c = Math.cos, s = Math.sin, rad = Math.PI / 180;
-  const eq = 229.18 * (.000075 + .001868 * c(g) - .032077 * s(g) - .014615 * c(2 * g) - .040849 * s(2 * g));
-  const dec = .006918 - .399912 * c(g) + .070257 * s(g) - .006758 * c(2 * g) + .000907 * s(2 * g) - .002697 * c(3 * g) + .00148 * s(3 * g);
-  const half = Math.acos(c(90.833 * rad) / (c(PLACE.lat * rad) * c(dec)) - Math.tan(PLACE.lat * rad) * Math.tan(dec)) / rad;
-  const noon = 720 - 4 * PLACE.lon - eq - date.getTimezoneOffset();
-  return { rise: noon - 4 * half, set: noon + 4 * half };
+// ── 천문 계산 (인터넷 없이 기기 시각만 사용) ──
+const RAD = Math.PI / 180, TILT = 23.4393 * RAD;
+const days = t => t / 864e5 - 10957.5; // 2000-01-01 12시(세계시)부터 지난 날수
+const sinD = a => Math.sin(a * RAD);
+
+// 황도 좌표(도) → 적경·적위(라디안)
+function equatorial(lon, lat) {
+  const l = lon * RAD, b = lat * RAD;
+  return {
+    lon,
+    ra: Math.atan2(Math.sin(l) * Math.cos(TILT) - Math.tan(b) * Math.sin(TILT), Math.cos(l)),
+    dec: Math.asin(Math.sin(b) * Math.cos(TILT) + Math.cos(b) * Math.sin(TILT) * Math.sin(l))
+  };
 }
-// 달의 위상: 0 삭, 0.5 보름 (평균 삭망월 기준, 하루 안팎의 오차)
-const moonPhase = (t = Date.now()) => ((t - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1;
+function sunAt(d) {
+  const M = 357.5291 + .98560028 * d;
+  return equatorial(M + 1.9148 * sinD(M) + .02 * sinD(2 * M) + 282.9372 + 4.71e-5 * d, 0); // 마지막 항: 근일점 이동
+}
+function moonAt(d) { // 주요 섭동까지 반영
+  const L = 218.316 + 13.176396 * d, M = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d;
+  const D = 297.85 + 12.190749 * d, S = 357.5291 + .98560028 * d;
+  return equatorial(
+    L + 6.289 * sinD(M) + 1.274 * sinD(2 * D - M) + .658 * sinD(2 * D) + .214 * sinD(2 * M) - .186 * sinD(S) - .114 * sinD(2 * F),
+    5.128 * sinD(F) + .281 * sinD(M + F) + .278 * sinD(M - F) + .173 * sinD(2 * D - F));
+}
+// 고도, 방위(남쪽 0, 서쪽이 +), 시간각
+function horizon(d, body) {
+  const H = (280.4606 + 360.98564737 * d + PLACE.lon) * RAD - body.ra, f = PLACE.lat * RAD;
+  return {
+    H,
+    alt: Math.asin(Math.sin(f) * Math.sin(body.dec) + Math.cos(f) * Math.cos(body.dec) * Math.cos(H)),
+    az: Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(f) - Math.tan(body.dec) * Math.cos(f))
+  };
+}
+
+// 그날의 일출·일몰 시각 (기기 시각의 분 단위)
+let sunCache = {};
+function sunTimes(date) {
+  const key = date.toDateString();
+  if (sunCache.key === key) return sunCache;
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const above = m => { const d = days(start + m * 6e4); return horizon(d, sunAt(d)).alt + .833 * RAD; };
+  const cross = (a, b) => { // 지평선을 지나는 분을 반씩 좁혀 찾음
+    const up = above(b) > 0;
+    while (b - a > .2) { const c = (a + b) / 2; if ((above(c) > 0) === up) b = c; else a = c; }
+    return b;
+  };
+  return sunCache = { key, rise: cross(0, 720), set: cross(720, 1439) };
+}
+// 달의 위상: 0 삭, 0.5 보름 (해와 달의 황경 차이)
+function moonPhase(t = Date.now()) {
+  const d = days(t);
+  return (((moonAt(d).lon - sunAt(d).lon) / 360) % 1 + 1) % 1;
+}
 
 // 하늘 4색, 산 4겹(먼 곳부터), 안개색, 구름색, 별 밝기
 const PAL = {
@@ -74,7 +116,7 @@ const Sky = (() => {
     }));
   }
 
-  function moon(c, x, y, r, phase, night) {
+  function moon(c, x, y, r, phase, night, angle) {
     const k = Math.cos(2 * Math.PI * phase), lit = (1 - k) / 2;
     const halo = c.createRadialGradient(x, y, r, x, y, r * 5);
     halo.addColorStop(0, `rgba(190,200,255,${.35 * lit * night})`);
@@ -85,7 +127,7 @@ const Sky = (() => {
     c.translate(x, y);
     c.fillStyle = `rgba(44,50,100,${.92 * night})`; // 그늘진 면: 뒤의 별을 가림
     c.beginPath(); c.arc(0, 0, r, 0, 2 * Math.PI); c.fill();
-    if (phase > .5) c.scale(-1, 1); // 보름 뒤에는 왼쪽이 밝음
+    c.rotate(angle); // 밝은 쪽이 해를 향함
     c.globalAlpha = .5 + .5 * night; // 낮달은 옅게
     c.fillStyle = '#f4f2e6';
     c.beginPath();
@@ -95,12 +137,15 @@ const Sky = (() => {
     c.restore();
   }
 
-  // 뜬 뒤 지난 비율(0~1)로 하늘 위 자리를 정함
-  const arc = f => [(.08 + .84 * f) * W, (.7 - .52 * Math.sin(Math.PI * f)) * H];
+  // 남쪽을 바라본 화면: 동쪽이 왼쪽. 낮은 고도는 산에 묻히지 않게 조금 키워서 그림
+  const spot = ({ alt, az }) => [
+    Math.min(.95, Math.max(.05, .5 + az / (250 * RAD))) * W,
+    (.7 - .55 * Math.sign(alt) * Math.sqrt(Math.abs(Math.sin(alt)))) * H
+  ];
 
   // 하늘·해·달·산은 1분에 한 번만 다시 그림
   function paint(now = new Date()) {
-    const m = now.getHours() * 60 + now.getMinutes(), sun = sunTimes(now), p = palette(m, sun);
+    const m = now.getHours() * 60 + now.getMinutes(), p = palette(m, sunTimes(now));
     const size = Math.min(W, H);
     let c = back.getContext('2d');
     const sky = c.createLinearGradient(0, 0, 0, H);
@@ -111,19 +156,26 @@ const Sky = (() => {
       c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
     }
     c.globalAlpha = 1;
-    const f = (m - sun.rise) / (sun.set - sun.rise);
-    if (f > -.04 && f < 1.04) {
-      const [x, y] = arc(f), low = 1 - Math.max(0, Math.sin(Math.PI * f)); // 지평선에 가까울수록 붉게
+    const d = days(now.getTime()), sunBody = sunAt(d), moonBody = moonAt(d);
+    const sunPos = horizon(d, sunBody), moonPos = horizon(d, moonBody);
+    if (sunPos.alt > -4 * RAD) {
+      const [x, y] = spot(sunPos), low = 1 - Math.min(1, Math.max(0, Math.sin(sunPos.alt) * 2.5)); // 지평선에 가까울수록 붉게
       const color = mix('#fffbea', '#ffc890', low ** 2);
       const glow = c.createRadialGradient(x, y, 0, x, y, size * (.2 + .25 * low));
       glow.addColorStop(0, color + 'b0'); glow.addColorStop(1, color + '00');
       c.fillStyle = glow; c.fillRect(0, 0, W, H);
       c.fillStyle = color; c.beginPath(); c.arc(x, y, size * .042, 0, 7); c.fill();
     }
-    // 달은 위상만큼 해보다 늦게 떠서 약 12시간 떠 있다고 어림
     const phase = moonPhase(now.getTime());
-    const up = ((m - sun.rise - phase * 1440) % 1440 + 1440) % 1440;
-    if (up < 720 && phase > .03 && phase < .97) moon(c, ...arc(up / 720), size * .036, phase, p.star);
+    const alt = moonPos.alt - .95 * RAD * Math.cos(moonPos.alt); // 달은 가까워서 보는 위치에 따른 차이를 뺌
+    if (alt > -2 * RAD && phase > .02 && phase < .98) {
+      // 밝은 테두리의 방향(천정 기준)
+      const da = sunBody.ra - moonBody.ra;
+      const limb = Math.atan2(Math.cos(sunBody.dec) * Math.sin(da),
+        Math.sin(sunBody.dec) * Math.cos(moonBody.dec) - Math.cos(sunBody.dec) * Math.sin(moonBody.dec) * Math.cos(da));
+      const q = Math.atan2(Math.sin(moonPos.H), Math.tan(PLACE.lat * RAD) * Math.cos(moonBody.dec) - Math.sin(moonBody.dec) * Math.cos(moonPos.H));
+      moon(c, ...spot({ alt, az: moonPos.az }), size * .036, phase, p.star, q - limb - Math.PI / 2);
+    }
 
     c = front.getContext('2d');
     c.clearRect(0, 0, W, H);
