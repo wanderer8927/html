@@ -103,10 +103,14 @@ addEventListener('message', async e => {
 
 // ── 분할 화면의 미리보기 ──
 let seen = null;
+let full = false; // 터미널 전체화면 여부 (마지막 선택 기억)
+try { full = localStorage.getItem('hv-full') === '1'; } catch {}
 async function drawLive() {
   const on = !!tabs.get(current)?.rec.terminal;
-  $('live').hidden = !on;
-  if (!on) { seen = null; return; }
+  $('split').hidden = !on;
+  $('split').textContent = full ? '분할 화면' : '전체 화면';
+  $('live').hidden = !on || full;
+  if (!on || full) { seen = null; return; }
   const snap = await snapshot();
   const trash = (await loadAll()).filter(r => r.trashed);
   const recs = new Map((await load()).map(r => [r.id, r]));
@@ -182,6 +186,11 @@ async function hideAsTerminal(rec) {
   await drawFolder();
 }
 $('liveTrash').onclick = trashBox;
+$('split').onclick = () => {
+  full = !full;
+  try { localStorage.setItem('hv-full', full ? '1' : '0'); } catch {}
+  drawLive();
+};
 const replaceTerminal = () => {
   const tab = tabs.get(current);
   if (!tab?.rec.terminal) return;
