@@ -129,7 +129,9 @@ async function drawLive() {
     const box = el('div', 'livedir');
     const ul = el('ul');
     ul.append(...d.apps.map(a => tile(a, d.id)));
-    box.append(el('b', '', '📁 ' + d.name + (d.apps.length ? '' : ' (비어 있음)')), ul);
+    const title = el('b', '', d.name + (d.apps.length ? '' : ' (비어 있음)'));
+    title.prepend(el('i', 'fico'));
+    box.append(title, ul);
     return mark(box, 'f' + d.id, d.name);
   });
   const rootList = el('ul');

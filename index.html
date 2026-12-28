@@ -97,8 +97,10 @@ iframe.on{visibility:visible}
 .ghost.tab{background:var(--card);color:var(--fg)}
 .merge .ico{transform:scale(1.18);outline:6px solid #ffffff55}
 .open .ico{transition:transform .15s}
-.open .ico.folder{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:8px;background:#ffffff38}
+:root{--folder:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'><defs><linearGradient id='f' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23a9e2fb'/><stop offset='1' stop-color='%2362bdee'/></linearGradient></defs><path fill='%23459fd6' d='M3 15q0-6 6-6h17q3 0 5 2l3 3q2 2 5 2h24q6 0 6 6v30H3z'/><rect x='3' y='20' width='66' height='44' rx='6' fill='url(%23f)'/><path stroke='%23e3f6ff' stroke-width='1' d='M9 20.5h54'/></svg>")}
+.open .ico.folder{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:3px;padding:24px 8px 12px;background:var(--folder) center/100% 100% no-repeat;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px 8px #0004)}
 .open .ico.folder .ico{width:100%;height:100%;border-radius:4px;font-size:9px;box-shadow:none;outline:0;transform:none}
+.fico{display:inline-block;width:22px;height:22px;margin-right:5px;vertical-align:-6px;background:var(--folder) center/contain no-repeat}
 #view{transform-origin:0 0;overflow:hidden}
 .sheet,#folderPanel{border:1px solid #ffffff2e;border-radius:28px;color:#fff;background:var(--tint);background:color-mix(in srgb,var(--tint) 86%,transparent);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:0 20px 60px #0008}
 dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
@@ -167,7 +169,7 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet"><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v26</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v27</p></div></dialog>
 <dialog id="wallBox"><div class="sheet"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>

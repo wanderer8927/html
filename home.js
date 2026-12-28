@@ -114,7 +114,7 @@ let openFolderId = null;
 
 function folderIcon(members) {
   const box = el('span', 'ico folder');
-  box.append(...members.slice(0, 9).map(iconEl));
+  box.append(...members.slice(0, 6).map(iconEl));
   return box;
 }
 
