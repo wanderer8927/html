@@ -39,7 +39,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.4</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.5</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -407,8 +407,17 @@ function load(i){
 }
 async function enter(){
   if(busy)return;busy=true;
+  const typed=$("in").value;
   try{await handle();}catch(e){print(e.message+"\n","e");}
+  gap(typed);
   busy=false;$("ps").textContent=prompt_();
+}
+// 출력이 있으면 다음 입력줄 앞에 한 줄 띄움
+function gap(typed){
+  const t=$("out").textContent,last=t.slice(t.lastIndexOf("PS C:"));
+  if(!typed.trim()||!t||t.endsWith("\n\n"))return;
+  const at=last.indexOf("> "+typed+"\n");
+  if(at<0||at+typed.length+3<last.length)print("\n");
 }
 async function handle(){
   const v=$("in").value;$("in").value="";
