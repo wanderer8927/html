@@ -233,21 +233,32 @@ sortable($('folderList'), 'li', {
 });
 
 // ── 배경화면 ──
-const WALLS = [ // [이름, 배경, 팝업 색]
-  ['보랏빛', 'linear-gradient(160deg,#1b2350,#3b2a6b 55%,#121216)', '#2e2558'],
-  ['바다', 'linear-gradient(160deg,#0b3a5b,#0f6e7c 55%,#071d2b)', '#0e4152'],
-  ['숲', 'linear-gradient(160deg,#14351f,#2f6b45 55%,#0c1710)', '#1f4630'],
-  ['노을', 'linear-gradient(160deg,#5b2245,#b4533c 55%,#24101f)', '#5c2b3d'],
-  ['분홍', 'linear-gradient(160deg,#8a3b68,#c96b8c 55%,#3d1c38)', '#713555'],
-  ['검정', 'linear-gradient(#000,#000)', '#2c2c2e']
+const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 색]
+  ['보랏빛', 'linear-gradient(160deg,#1b2350,#3b2a6b 55%,#121216)', '#2e2558', '#a58bff', '#6a48d8'],
+  ['바다', 'linear-gradient(160deg,#0b3a5b,#0f6e7c 55%,#071d2b)', '#0e4152', '#45d0da', '#12889c'],
+  ['숲', 'linear-gradient(160deg,#14351f,#2f6b45 55%,#0c1710)', '#1f4630', '#74d494', '#2e8a54'],
+  ['노을', 'linear-gradient(160deg,#5b2245,#b4533c 55%,#24101f)', '#5c2b3d', '#ffa274', '#d85f45'],
+  ['분홍', 'linear-gradient(160deg,#8a3b68,#c96b8c 55%,#3d1c38)', '#713555', '#ff9fc2', '#d35c8b'],
+  ['검정', 'linear-gradient(#000,#000)', '#2c2c2e', '#77777d', '#3a3a3f']
 ];
 let wall = { preset: 0 };
 
+// 사진의 평균 색에서 색상은 살리고 밝기를 맞춤 (무채색 사진은 회색 유지)
+function photoIcons(tint) {
+  const [r, g, b] = tint.match(/\d+/g).map(v => v / 255);
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  const h = !d ? 0 : 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+  const s = d && d / max > .12 ? 60 : 5;
+  return [`hsl(${h} ${s}% 68%)`, `hsl(${h} ${s}% 45%)`];
+}
 function applyWall() {
-  const [, css, tint] = WALLS[wall.preset] || WALLS[0];
+  const [, css, tint, light, dark] = WALLS[wall.preset] || WALLS[0];
   $('home').style.background = wall.photo
     ? `linear-gradient(#0003,#0003), url("${wall.photo}") center / cover` : css;
   document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
+  const [a, b] = wall.photo ? photoIcons(wall.tint) : [light, dark];
+  document.documentElement.style.setProperty('--icon-a', a);
+  document.documentElement.style.setProperty('--icon-b', b);
 }
 async function setWall(next) {
   wall = next;
