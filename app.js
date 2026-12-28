@@ -22,6 +22,7 @@ async function init() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   await renameIndexFiles();
   await loadNotes();
+  await loadWall();
   await render();
 }
 
@@ -103,77 +104,36 @@ async function render() {
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
   const recent = $('sort').value === 'recent';
   const manual = $('sort').value === 'manual';
-  const shown = all.filter(r => r.name.toLowerCase().includes(q))
-    .sort(manual
-      ? (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || byName(a, b)
-      : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
-  $('empty').hidden = shown.length > 0;
+  // 검색 중에는 폴더를 풀어서 앱만 보여 줌
+  const tiles = [];
+  const members = new Map();
+  for (const r of all) if (r.folder && !q) members.set(r.folder, [...(members.get(r.folder) || []), r]);
+  for (const r of all) {
+    if (!r.name.toLowerCase().includes(q)) continue;
+    const group = members.get(r.folder);
+    if (!group || group.length < 2) tiles.push({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
+  }
+  for (const [id, group] of members) {
+    if (group.length < 2) continue;
+    group.sort(byOrder);
+    tiles.push({ id, group, name: group[0].folderName || '폴더', fav: group.some(r => r.fav),
+      opened: Math.max(...group.map(r => r.opened || 0)), order: Math.floor(group[0].order ?? 1e9) });
+  }
+  tiles.sort(manual
+    ? byOrder
+    : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
+  $('empty').hidden = tiles.length > 0;
   $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '"파일 열기"를 눌러 .html 파일을 추가하세요.';
-  $('list').replaceChildren(...shown.map(rec => {
-    const li = document.createElement('li');
-    li.dataset.id = rec.id;
-    const open = document.createElement('button');
-    open.className = 'open';
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = (rec.fav ? '★ ' : '') + label(rec);
-    open.append(iconEl(rec), name);
-    open.onclick = () => run(rec);
+  $('list').replaceChildren(...tiles.map(t => {
+    if (t.rec) return appTile(t.rec);
+    const li = el('li');
+    li.dataset.key = 'f' + t.id;
+    const open = el('button', 'open');
+    open.append(folderIcon(t.group), el('span', 'name', t.name));
+    open.onclick = () => openFolder(t.id);
     li.append(open);
     return li;
   }));
-}
-
-function menu(rec) {
-  const box = $('menu');
-  $('menuTitle').textContent = rec.name;
-  const item = (text, fn, cls) => {
-    const b = document.createElement('button');
-    b.textContent = text; b.className = cls || 'sub';
-    b.onclick = async () => { box.close(); await fn(); };
-    return b;
-  };
-  const done = async () => { await save(rec); drawTabs(); await render(); };
-  $('menuItems').replaceChildren(
-    item(rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }),
-    item('이름 변경', () => {
-      const name = (prompt('새 이름', rec.name) || '').trim();
-      if (name) { rec.name = name; renameNotes(rec); return done(); }
-    }),
-    item('아이콘: GitHub에서 가져오기', async () => {
-      const input = prompt('저장소 (아이디/저장소)', rec.repo || '');
-      if (!input) return;
-      try {
-        await githubIcon(rec, input);
-        rec.emoji = ''; rec.customIcon = true; await done();
-      } catch (err) {
-        alert(err instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : err.message);
-      }
-    }),
-    item('아이콘: 그림 고르기', () => pick($('iconPicker'), async f => {
-      rec.icon = await shrink(f); rec.emoji = ''; rec.customIcon = true; await done();
-    })),
-    item('아이콘: 이모지 입력', () => {
-      const v = prompt('이모지 한 글자 (비우면 원래 아이콘)', rec.emoji || '');
-      if (v === null) return;
-      rec.emoji = [...new Intl.Segmenter().segment(v.trim())][0]?.segment || '';
-      if (!rec.emoji) { rec.customIcon = false; rec.icon = undefined; }
-      return done();
-    }),
-    item('파일 교체 (입력 내용 유지)', () => pick($('replacePicker'), async f => {
-      rec.html = decode(await f.arrayBuffer());
-      if (!rec.customIcon) rec.icon = await findIcon(rec.html);
-      await done();
-      if (tabs.has(rec.id)) mount(tabs.get(rec.id));
-      alert('파일을 교체했습니다.');
-    })),
-    item('삭제', async () => {
-      if (!confirm(`"${rec.name}"과(와) 저장된 입력 내용을 삭제할까요?\n수정 노트는 남습니다.`)) return;
-      closeTab(rec.id); await req(files('readwrite').delete(rec.id)); await detachNotes(rec.id); await render();
-    }, 'sub del'),
-    item('닫기', () => {})
-  );
-  box.showModal();
 }
 
 function pick(input, fn) {
@@ -362,15 +322,20 @@ function closeTab(id) {
   show();
 }
 
-function home(yes) {
+async function home(yes) {
   $('panel').hidden = true;
-  if (yes) render();
-  $('view').hidden = yes;
-  $('home').hidden = !yes;
+  if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
+  const rec = tabs.get(current)?.rec;
+  $('home').hidden = false;
+  await render();
+  if (await zoomView(homeIcon(rec), false) === false) return; // 닫는 중에 다시 열었으면 유지
+  if (!$('home').hidden) $('view').hidden = true;
 }
 
-function run(rec) {
+function run(rec, from) {
+  zoom?.cancel();
   home(false);
+  zoomView(from, true);
   rec.opened = Date.now();
   save(rec);
   current = rec.id;
@@ -393,74 +358,18 @@ $('reload').onclick = () => { if (tabs.has(current)) mount(tabs.get(current)); }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js')
     .then(() => navigator.serviceWorker.ready)
-    .then(() => { $('status').textContent = '오프라인 사용 준비 완료'; })
     .catch(() => { $('status').textContent = '오프라인 준비 실패: 인터넷 연결 후 다시 열어 주세요.'; });
 }
-// ── 길게 눌러 끌어서 순서 바꾸기 ──
-function sortable(box, selector, canDrag, onDone, onHold) {
-  let item = null, timer = 0, dragging = false, moved = false, x = 0, y = 0;
-  const end = async () => {
-    clearTimeout(timer);
-    removeEventListener('pointermove', move);
-    removeEventListener('pointerup', end);
-    removeEventListener('pointercancel', end);
-    if (!dragging) { item = null; return; }
-    dragging = false;
-    const held = item;
-    item.classList.remove('drag');
-    item = null;
-    // 끌기 직후의 클릭은 무시
-    const stop = e => { e.stopPropagation(); e.preventDefault(); };
-    addEventListener('click', stop, true);
-    setTimeout(() => removeEventListener('click', stop, true), 50);
-    if (!moved) onHold?.(Number(held.dataset.id));
-    else await onDone([...box.querySelectorAll(selector)].map(el => Number(el.dataset.id)));
-  };
-  const move = e => {
-    if (!dragging) {
-      if (Math.hypot(e.clientX - x, e.clientY - y) > 8) end(); // 스크롤하려는 손짓
-      return;
-    }
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest(selector);
-    if (!over || over === item || !box.contains(over)) return;
-    const after = item.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
-    box.insertBefore(item, after ? over.nextSibling : over);
-    moved = true;
-  };
-  box.addEventListener('pointerdown', e => {
-    const hit = e.target.closest(selector);
-    if (!hit || e.button !== 0 || item || !canDrag()) return;
-    item = hit; x = e.clientX; y = e.clientY; moved = false;
-    timer = setTimeout(() => { dragging = true; item.classList.add('drag'); }, 350);
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', end);
-    addEventListener('pointercancel', end);
-  });
-  box.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
-  box.addEventListener('contextmenu', e => {
-    e.preventDefault();
-    const hit = e.target.closest(selector);
-    if (hit && !item && e.button === 2) onHold?.(Number(hit.dataset.id)); // 마우스 오른쪽 클릭
-  });
-}
-
-sortable($('list'), 'li', () => !$('search').value.trim(), async ids => {
-  const all = await load();
-  for (const rec of all) { rec.order = ids.indexOf(rec.id); await save(rec); }
-  $('sort').value = 'manual';
-  $('sort').onchange();
-}, async id => {
-  const rec = (await load()).find(r => r.id === id);
-  if (rec) menu(rec);
-});
-sortable($('tabs'), '.tab', () => tabs.size > 1, ids => {
-  const next = ids.map(id => [id, tabs.get(id)]);
-  tabs.clear(); // 화면(iframe)은 옮기지 않으므로 보던 상태가 유지됨
-  for (const [id, t] of next) tabs.set(id, t);
-  drawTabs();
+sortable($('tabs'), '.tab', {
+  canDrag: () => tabs.size > 1,
+  onDrop: els => {
+    const next = els.map(t => Number(t.dataset.id)).map(id => [id, tabs.get(id)]);
+    tabs.clear(); // 화면(iframe)은 옮기지 않으므로 보던 상태가 유지됨
+    for (const [id, t] of next) tabs.set(id, t);
+    drawTabs();
+  }
 });
 
 $('search').oninput = () => render();
 $('sort').onchange = () => { try { localStorage.setItem('hv-sort', $('sort').value); } catch {} render(); };
 try { $('sort').value = localStorage.getItem('hv-sort') || 'manual'; } catch {}
-init().catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));

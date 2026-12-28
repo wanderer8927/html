@@ -1,0 +1,310 @@
+'use strict';
+// ── 홈 화면: 폴더, 메뉴, 배경화면, 되돌리기, 열고 닫는 효과 ──
+
+// ── 팝업 ──
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+// 팝업 바깥 여백을 누르면 닫힘
+for (const box of document.querySelectorAll('dialog')) {
+  let outside = false;
+  const isOut = e => {
+    const r = box.getBoundingClientRect();
+    return e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  box.addEventListener('pointerdown', e => { outside = isOut(e); });
+  box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
+}
+
+// ── 길게 눌러 뜨는 메뉴 (단계별) ──
+function menu(rec) {
+  const box = $('menu');
+  const done = async () => { await save(rec); drawTabs(); await render(); };
+  const run = fn => async () => { box.close(); await fn(); };
+  const page = (title, rows, back) => {
+    $('menuTitle').textContent = title;
+    $('menuBack').hidden = !back;
+    $('menuBack').onclick = back || null;
+    $('menuItems').replaceChildren(...rows.map(([text, fn, more, cls]) => {
+      const b = el('button', cls || 'row-btn', text);
+      if (more) b.append(el('span', 'chev', '›'));
+      b.onclick = more ? fn : run(fn);
+      return b;
+    }));
+  };
+  const rename = () => {
+    const name = (prompt('새 이름', rec.name) || '').trim();
+    if (name) { rec.name = name; renameNotes(rec); return done(); }
+  };
+  const replace = () => pick($('replacePicker'), async f => {
+    rec.html = decode(await f.arrayBuffer());
+    if (!rec.customIcon) rec.icon = await findIcon(rec.html);
+    await done();
+    if (tabs.has(rec.id)) mount(tabs.get(rec.id));
+    alert('파일을 교체했습니다.');
+  });
+  const icons = () => page('아이콘', [
+    ['GitHub에서 가져오기', async () => {
+      const input = prompt('저장소 (아이디/저장소)', rec.repo || '');
+      if (!input) return;
+      try {
+        await githubIcon(rec, input);
+        rec.emoji = ''; rec.customIcon = true; await done();
+      } catch (err) {
+        alert(err instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : err.message);
+      }
+    }],
+    ['사진에서 고르기', () => pick($('iconPicker'), async f => {
+      rec.icon = await shrink(f); rec.emoji = ''; rec.customIcon = true; await done();
+    })],
+    ['이모지 입력', () => {
+      const v = prompt('이모지 한 글자 (비우면 원래 아이콘)', rec.emoji || '');
+      if (v === null) return;
+      rec.emoji = [...new Intl.Segmenter().segment(v.trim())][0]?.segment || '';
+      if (!rec.emoji) { rec.customIcon = false; rec.icon = undefined; }
+      return done();
+    }]
+  ], settings);
+  const settings = () => page('설정', [
+    ['이름 변경', rename],
+    ['파일 교체 (입력 내용 유지)', replace],
+    ['아이콘', icons, true]
+  ], main);
+  const main = () => page(label(rec), [
+    [rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }],
+    ['설정', settings, true],
+    ...(rec.folder ? [['폴더에서 빼기', () => leaveFolder(rec.id)]] : []),
+    ['삭제', () => removeApp(rec), false, 'row-btn del']
+  ]);
+  main();
+  box.showModal();
+}
+
+// ── 삭제와 되돌리기 ──
+async function removeApp(rec) {
+  const noteIds = groups.filter(g => g.fileId === rec.id).map(g => g.id);
+  closeTab(rec.id);
+  await req(files('readwrite').delete(rec.id));
+  await detachNotes(rec.id);
+  await render();
+  await drawFolder();
+  const toast = el('div', 'toast', `"${label(rec)}" 삭제`);
+  const undo = el('button', '', '되돌리기');
+  toast.append(undo);
+  $('toasts').append(toast);
+  const timer = setTimeout(() => toast.remove(), 8000);
+  undo.onclick = async () => {
+    clearTimeout(timer); toast.remove();
+    await save(rec);
+    for (const g of groups) if (noteIds.includes(g.id)) g.fileId = rec.id;
+    await saveNotes();
+    await render();
+    await drawFolder();
+  };
+}
+
+// ── 폴더: 같은 folder 값을 가진 앱 묶음 (2개 이상일 때 폴더로 보임) ──
+const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'ko');
+let openFolderId = null;
+
+function folderIcon(members) {
+  const box = el('span', 'ico folder');
+  box.append(...members.slice(0, 9).map(iconEl));
+  return box;
+}
+
+function appTile(rec, extra) {
+  const li = el('li');
+  li.dataset.id = rec.id;
+  li.dataset.key = 'a' + rec.id;
+  const open = el('button', 'open');
+  open.append(iconEl(rec), el('span', 'name', (rec.fav ? '★ ' : '') + label(rec)));
+  open.onclick = () => { const from = open.firstChild.getBoundingClientRect(); extra?.(); run(rec, from); };
+  li.append(open);
+  return li;
+}
+
+async function drawFolder() {
+  if (!openFolderId) return;
+  const members = (await load()).filter(r => r.folder === openFolderId).sort(byOrder);
+  if (members.length < 2) return closeFolder();
+  $('folderName').value = members[0].folderName || '폴더';
+  $('folderList').replaceChildren(...members.map(r => appTile(r, closeFolder)));
+}
+async function openFolder(id) {
+  openFolderId = id;
+  await drawFolder();
+  if (!openFolderId) return;
+  $('folder').hidden = false;
+  $('folderPanel').animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+function closeFolder() { openFolderId = null; $('folder').hidden = true; }
+
+// 홈에 놓인 순서대로 번호를 다시 매김 (폴더 안 순서는 소수점으로 유지)
+async function saveHomeOrder(keys) {
+  const all = await load();
+  for (const rec of all) {
+    let i = keys.indexOf('a' + rec.id), part = 0;
+    if (i < 0 && rec.folder) {
+      i = keys.indexOf('f' + rec.folder);
+      part = all.filter(r => r.folder === rec.folder).sort(byOrder).indexOf(rec) / 1000;
+    }
+    if (i >= 0) { rec.order = i + part; await save(rec); }
+  }
+}
+
+async function addToFolder(dragKey, targetKey) {
+  const all = await load();
+  const rec = all.find(r => 'a' + r.id === dragKey);
+  if (!rec) return;
+  let members = all.filter(r => 'f' + r.folder === targetKey).sort(byOrder);
+  if (!members.length) {
+    const first = all.find(r => 'a' + r.id === targetKey);
+    if (!first) return;
+    const name = (prompt('폴더 이름', '폴더') || '').trim() || '폴더';
+    first.folder = uid(); first.folderName = name;
+    await save(first);
+    members = [first];
+  }
+  rec.folder = members[0].folder;
+  rec.folderName = members[0].folderName;
+  rec.order = (members.at(-1).order ?? 0) + .001;
+  await save(rec);
+}
+
+async function leaveFolder(id) {
+  const all = await load();
+  const rec = all.find(r => r.id === id);
+  if (!rec?.folder) return;
+  rec.order = Math.floor(all.filter(r => r.folder === rec.folder).sort(byOrder).at(-1).order ?? all.length) + .5;
+  delete rec.folder; delete rec.folderName;
+  await save(rec);
+  await render();
+  await drawFolder();
+}
+
+$('folderName').onchange = async () => {
+  const name = $('folderName').value.trim() || '폴더';
+  for (const rec of await load()) if (rec.folder === openFolderId) { rec.folderName = name; await save(rec); }
+  await render();
+};
+$('folder').onclick = e => { if (e.target === $('folder')) closeFolder(); };
+
+const appMenu = async li => {
+  const rec = (await load()).find(r => r.id === Number(li.dataset.id));
+  if (rec) menu(rec);
+};
+sortable($('list'), 'li', {
+  canDrag: () => !$('search').value.trim(),
+  scroller: $('home'),
+  canMerge: drag => drag.dataset.key[0] === 'a',
+  onHold: li => li.dataset.id ? appMenu(li) : openFolder(li.dataset.key.slice(1)),
+  onDrop: async (els, { el: held, merge, cancelled }) => {
+    if (cancelled) return render();
+    if (merge) await addToFolder(held.dataset.key, merge.dataset.key);
+    else {
+      await saveHomeOrder(els.map(li => li.dataset.key));
+      $('sort').value = 'manual';
+      try { localStorage.setItem('hv-sort', 'manual'); } catch {}
+    }
+    await render();
+  }
+});
+sortable($('folderList'), 'li', {
+  canDrag: () => true,
+  bounds: () => $('folderPanel').getBoundingClientRect(),
+  onHold: appMenu,
+  onDrop: async (els, { el: held, outside, cancelled }) => {
+    if (cancelled) return drawFolder();
+    if (outside) return leaveFolder(Number(held.dataset.id));
+    const all = await load();
+    const ids = els.map(li => Number(li.dataset.id));
+    const members = all.filter(r => ids.includes(r.id));
+    const base = Math.floor(Math.min(...members.map(r => r.order ?? all.length)));
+    for (const rec of members) { rec.order = base + ids.indexOf(rec.id) / 1000; await save(rec); }
+    await drawFolder();
+    await render();
+  }
+});
+
+// ── 배경화면 ──
+const WALLS = [ // [이름, 배경, 팝업 색]
+  ['보랏빛', 'linear-gradient(160deg,#1b2350,#3b2a6b 55%,#121216)', '#2e2558'],
+  ['바다', 'linear-gradient(160deg,#0b3a5b,#0f6e7c 55%,#071d2b)', '#0e4152'],
+  ['숲', 'linear-gradient(160deg,#14351f,#2f6b45 55%,#0c1710)', '#1f4630'],
+  ['노을', 'linear-gradient(160deg,#5b2245,#b4533c 55%,#24101f)', '#5c2b3d'],
+  ['분홍', 'linear-gradient(160deg,#8a3b68,#c96b8c 55%,#3d1c38)', '#713555'],
+  ['검정', 'linear-gradient(#000,#000)', '#2c2c2e']
+];
+let wall = { preset: 0 };
+
+function applyWall() {
+  const [, css, tint] = WALLS[wall.preset] || WALLS[0];
+  $('home').style.background = wall.photo
+    ? `linear-gradient(#0003,#0003), url("${wall.photo}") center / cover` : css;
+  document.documentElement.style.setProperty('--tint', wall.photo ? wall.tint : tint);
+}
+async function setWall(next) {
+  wall = next;
+  applyWall();
+  try { await req(meta('readwrite').put(wall, 'wallpaper')); }
+  catch { alert('배경화면을 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); }
+}
+// 사진은 화면에 필요한 크기로 줄이고, 평균 색을 어둡게 해서 팝업 색으로 씀
+async function photoWall(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const photo = c.toDataURL('image/jpeg', .85);
+  const one = document.createElement('canvas');
+  one.width = one.height = 1;
+  const g = one.getContext('2d');
+  g.drawImage(c, 0, 0, 1, 1);
+  const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
+  return { preset: wall.preset, photo, tint: `rgb(${[r, gr, b].map(v => Math.round(v * .45)).join(',')})` };
+}
+async function loadWall() {
+  wall = (await req(meta('readonly').get('wallpaper'))) || wall;
+  applyWall();
+}
+
+$('wall').onclick = () => {
+  $('wallGrid').replaceChildren(...WALLS.map(([name, css], i) => {
+    const b = el('button', !wall.photo && wall.preset === i ? 'swatch on' : 'swatch');
+    b.style.background = css;
+    b.setAttribute('aria-label', name);
+    b.onclick = async () => { $('wallBox').close(); await setWall({ preset: i }); };
+    return b;
+  }));
+  $('wallBox').showModal();
+};
+$('wallPhoto').onclick = () => {
+  $('wallBox').close();
+  pick($('wallPicker'), async f => setWall(await photoWall(f)));
+};
+
+// ── 앱 열고 닫는 효과 ──
+let zoom = null;
+function zoomView(rect, opening) {
+  zoom?.cancel();
+  if (!rect?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const small = {
+    transform: `translate(${rect.left}px,${rect.top}px) scale(${rect.width / innerWidth},${rect.height / innerHeight})`,
+    opacity: 0, borderRadius: '80px'
+  };
+  const full = { transform: 'none', opacity: 1, borderRadius: '0px' };
+  zoom = $('view').animate(opening ? [small, full] : [full, small],
+    { duration: opening ? 320 : 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  return zoom.finished.then(() => true, () => false);
+}
+const homeIcon = rec => rec && $('list')
+  .querySelector(rec.folder && !$('list').querySelector(`[data-key="a${rec.id}"]`)
+    ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
+
+init().catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));

@@ -26,22 +26,13 @@ header h1{margin:0}
 .tools input{flex:1;min-width:0}
 input,select,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 ul{list-style:none;padding:0}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px}
-#list li{position:relative;background:var(--card);border-radius:14px;min-width:0}
 .open{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;background:none;color:var(--fg);padding:18px 6px 12px}
 .name{width:100%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.more{position:absolute;top:0;right:0;background:none;color:var(--sub);padding:4px 10px}
 .ico{display:inline-flex;flex:none;align-items:center;justify-content:center;width:56px;height:56px;border-radius:13px;overflow:hidden;color:#fff;font-size:28px}
 .ico img{width:100%;height:100%;object-fit:contain}
 .tab .ico{width:16px;height:16px;border-radius:4px;font-size:11px;margin-right:6px;vertical-align:-3px}
-dialog{border:0;border-radius:16px;background:var(--card);color:var(--fg);width:min(320px,90vw);padding:14px}
-dialog::backdrop{background:#0006}
-#menuTitle{font-weight:600;text-align:center;margin:4px 0 8px;overflow-wrap:anywhere}
-dialog button.sub{display:block;width:100%;border-top:1px solid var(--line);border-radius:0}
 #list li,.tab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #list img,.tab img{pointer-events:none}
-.drag{opacity:.6;outline:2px solid #007aff}
-.del{color:#ff3b30!important}
 #empty,#status{color:var(--sub);font-size:14px;text-align:center}
 #panel{position:fixed;z-index:5;top:0;right:0;bottom:0;width:min(360px,100%);display:flex;flex-direction:column;gap:8px;background:var(--bg);border-left:1px solid var(--line);box-shadow:-4px 0 20px #0003;padding:calc(10px + env(safe-area-inset-top)) 12px calc(10px + env(safe-area-inset-bottom))}
 #panel[hidden]{display:none}
@@ -59,7 +50,7 @@ dialog button.sub{display:block;width:100%;border-top:1px solid var(--line);bord
 #view[hidden]{display:none}
 .bar{border-bottom:1px solid var(--line);padding:0 4px;gap:2px;height:40px;flex:none}
 .bar button.sub{padding:6px 10px}
-#tabs{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto}
+#tabs{position:relative;flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto}
 .tab{display:flex;flex:0 1 180px;min-width:96px;border-radius:8px;font-size:14px}
 .tab.on{background:var(--bg)}
 .tab button{background:none;color:var(--fg);padding:5px 8px}
@@ -76,8 +67,8 @@ iframe.on{visibility:visible}
 .tools select{padding-right:34px;background:#ffffff24 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 13px center}
 .tools input::placeholder{color:#ffffffb0}
 .tools option{color:#000}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:22px 8px;max-width:760px;margin:0 auto}
-#list li{background:none;border-radius:16px}
+#list{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:22px 8px;max-width:760px;margin:0 auto}
+#list li,#folderList li{background:none;border-radius:16px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .open{padding:2px;gap:6px;color:#fff}
 .open .ico{width:72px;height:72px;border-radius:17px;font-size:34px;box-shadow:0 4px 12px #0005}
 .name{font-size:13px;text-shadow:0 1px 3px #0008}
@@ -85,6 +76,40 @@ iframe.on{visibility:visible}
 #dock{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:18px;padding:12px 20px;border-radius:26px;background:#ffffff26;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
 #dock button{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:0;background:none;color:#fff;font-size:12px;white-space:nowrap}
 #dock b{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:14px;background:#ffffff30;font-size:26px;font-weight:400}
+:root{--tint:#2e2558}
+.lifted{opacity:0}
+.ghost{position:fixed!important;left:0;top:0;z-index:50;margin:0;list-style:none;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 16px #0007);color:#fff}
+.ghost.tab{background:var(--card);color:var(--fg)}
+.merge .ico{transform:scale(1.18);outline:6px solid #ffffff55}
+.open .ico{transition:transform .15s}
+.open .ico.folder{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:4px;padding:8px;background:#ffffff38}
+.open .ico.folder .ico{width:100%;height:100%;border-radius:4px;font-size:9px;box-shadow:none;outline:0;transform:none}
+#view{transform-origin:0 0;overflow:hidden}
+dialog,#folderPanel{border:1px solid #ffffff2e;border-radius:28px;color:#fff;background:var(--tint);background:color-mix(in srgb,var(--tint) 86%,transparent);-webkit-backdrop-filter:blur(28px);backdrop-filter:blur(28px);box-shadow:0 20px 60px #0008}
+dialog{width:min(320px,90vw);padding:14px}
+dialog::backdrop{background:#0005}
+.sheet-head{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;margin-bottom:10px}
+.sheet-head button{padding:6px 0;background:none;color:#fff;text-align:left}
+.sheet-head button[hidden]{display:block;visibility:hidden}
+#menuTitle,.title{font-weight:600;text-align:center;overflow-wrap:anywhere}
+.title{margin:4px 0 12px}
+dialog .row-btn{display:flex;justify-content:space-between;width:100%;margin-top:8px;padding:13px 16px;border-radius:16px;background:#ffffff24;color:#fff;text-align:left}
+dialog .row-btn:active{background:#ffffff45}
+dialog .row-btn.del{color:#ff8a80}
+.chev{opacity:.7}
+#wallGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.swatch{height:64px;border-radius:18px;border:1px solid #ffffff40}
+.swatch.on{outline:3px solid #fff}
+#folder{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:#0005}
+#folder[hidden]{display:none}
+#folderPanel{width:min(440px,92vw);max-height:80vh;overflow:auto;padding:16px}
+#folderName{display:block;width:100%;border:0;background:none;color:#fff;text-align:center;font-size:20px;font-weight:600}
+#folderList{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:18px 8px;margin:16px 0}
+.hint{margin:0;font-size:12px;opacity:.6;text-align:center}
+#toasts{position:fixed;z-index:6;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:max-content;max-width:92vw}
+.toast{display:flex;align-items:center;gap:14px;padding:10px 10px 10px 18px;border-radius:22px;background:#1c1c1ee8;color:#fff;font-size:15px}
+.toast button{padding:6px 14px;border-radius:14px;background:#ffffff30}
+#dock{gap:12px}
 </style>
 </head>
 <body>
@@ -94,7 +119,7 @@ iframe.on{visibility:visible}
   <ul id="list"></ul>
   <p id="empty">아래 "파일 열기"를 눌러 .html 파일을 추가하세요.</p>
   <p id="status"></p>
-  <nav id="dock"><button id="add"><b>＋</b>파일 열기</button><button id="homeNotes"><b>📝</b>노트</button><button id="backup"><b>💾</b>백업</button></nav>
+  <nav id="dock"><button id="add"><b>＋</b>파일 열기</button><button id="homeNotes"><b>📝</b>노트</button><button id="wall"><b>🖼️</b>배경</button><button id="backup"><b>💾</b>백업</button></nav>
 </main>
 <section id="view" hidden>
   <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="note" aria-label="수정 노트">📝</button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
@@ -108,13 +133,19 @@ iframe.on{visibility:visible}
   <div class="row"><button class="sub" id="noteCopy">남은 항목 복사</button><button class="sub" id="noteHide">완료 숨기기</button></div>
   <ul id="noteList"></ul>
 </aside>
-<dialog id="menu"><div id="menuTitle"></div><div id="menuItems"></div></dialog>
-<dialog id="backupBox"><div style="text-align:center;font-weight:600;margin-bottom:8px">백업</div>
-  <button class="sub" id="export">백업 파일 저장</button><button class="sub" id="import">백업 불러오기</button><button class="sub" id="backupClose">닫기</button></dialog>
+<div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
+<div id="toasts" aria-live="polite"></div>
+<dialog id="menu"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></dialog>
+<dialog id="backupBox"><div class="title">백업</div>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button></dialog>
+<dialog id="wallBox"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallPhoto">사진에서 고르기</button></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
+<input id="wallPicker" type="file" accept="image/*" hidden>
 <input id="importPicker" type="file" accept=".json,application/json" hidden>
+<script src="drag.js"></script>
 <script src="app.js"></script>
 <script src="notes.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

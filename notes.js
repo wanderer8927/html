@@ -100,10 +100,9 @@ $('noteCopy').onclick = async () => {
 
 // ── 백업 ──
 $('backup').onclick = () => $('backupBox').showModal();
-$('backupClose').onclick = () => $('backupBox').close();
 $('export').onclick = async () => {
   $('backupBox').close();
-  const data = { app: 'html-viewer', version: 1, files: await load(), notes: groups };
+  const data = { app: 'html-viewer', version: 1, files: await load(), notes: groups, wallpaper: wall };
   const name = `html-viewer-backup-${new Date().toLocaleDateString('sv')}.json`;
   const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
   // 아이패드에서는 공유 창의 "파일에 저장"을 사용
@@ -151,6 +150,7 @@ async function restore(f) {
   }
   mergeNotes(data.notes);
   await saveNotes();
+  if (data.wallpaper) await setWall(data.wallpaper);
   await render();
   alert('불러왔습니다.');
 }
