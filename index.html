@@ -50,6 +50,7 @@ ul{list-style:none;padding:0}
 #view[hidden]{display:none}
 .bar{border-bottom:1px solid var(--line);padding:0 4px;gap:2px;height:40px;flex:none}
 .bar button.sub{padding:6px 10px}
+#note svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #tabs{position:relative;flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto}
 .tab{display:flex;flex:0 1 180px;min-width:96px;border-radius:8px;font-size:14px}
 .tab.on{background:var(--bg)}
@@ -127,7 +128,7 @@ dialog .row-btn.del{color:#ff8a80}
   <nav id="dock"><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>배경</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav>
 </main>
 <section id="view" hidden>
-  <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="note" aria-label="수정 노트">📝</button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
+  <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="note" aria-label="수정 노트"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
   <div id="stage"></div>
 </section>
 <aside id="panel" hidden>
