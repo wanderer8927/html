@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>통통런</title>
+<title>지오메트리 런</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b4f'/%3E%3Ccircle cx='47' cy='15' r='7' fill='%23ffe9a8'/%3E%3Cellipse cx='29' cy='38' rx='17' ry='16' fill='%23ff9f7a'/%3E%3Ccircle cx='30' cy='35' r='3' fill='%231d2b4f'/%3E%3Ccircle cx='40' cy='35' r='3' fill='%231d2b4f'/%3E%3Cpath d='M27 23 Q24 10 16 12' stroke='%238fe3b0' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect y='53' width='64' height='11' fill='%232f6b57'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -31,7 +31,7 @@ button.main{background:#e9785a}
 <button id="pauseBtn" aria-label="일시정지">Ⅱ</button>
 
 <div class="screen on" id="menu">
-  <h1>통통런</h1>
+  <h1>지오메트리 런</h1>
   <p>화면을 눌러 점프하세요. 길게 누르면 계속 점프합니다.<br>풍선 구간에서는 누르면 올라가고 떼면 내려갑니다.</p>
   <div id="levels" style="display:contents"></div>
   <button id="setBtn">설정</button>
@@ -59,7 +59,7 @@ button.main{background:#e9785a}
 
 <script>
 /*CORE-START*/
-const VERSION='v1.0';
+const VERSION='v1.1';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 
 function build(def){
@@ -429,7 +429,7 @@ $('againBtn').onclick=()=>start(cur,practice);
 function labels(){
   $('musicBtn').textContent='음악: '+(save.music?'켬':'끔');
   $('sfxBtn').textContent='효과음: '+(save.sfx?'켬':'끔');
-  $('ver').textContent='통통런 '+VERSION;
+  $('ver').textContent='지오메트리 런 '+VERSION;
 }
 $('setBtn').onclick=()=>{labels();show('settings');$('pauseBtn').style.display='none';};
 $('musicBtn').onclick=()=>{save.music=!save.music;persist();labels();};
