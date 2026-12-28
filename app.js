@@ -94,6 +94,8 @@ async function githubIcon(rec, input) {
 }
 
 // ── 홈 화면 ──
+// 화면에는 확장자 없이 표시
+const label = rec => rec.name.replace(/\.html?$/i, '') || rec.name;
 async function render() {
   const all = await load();
   for (const r of all) if (r.icon === undefined) { r.icon = await findIcon(r.html); await save(r); }
@@ -114,14 +116,10 @@ async function render() {
     open.className = 'open';
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = (rec.fav ? '★ ' : '') + rec.name;
+    name.textContent = (rec.fav ? '★ ' : '') + label(rec);
     open.append(iconEl(rec), name);
     open.onclick = () => run(rec);
-    const more = document.createElement('button');
-    more.className = 'more'; more.textContent = '⋯';
-    more.setAttribute('aria-label', rec.name + ' 관리');
-    more.onclick = () => menu(rec);
-    li.append(open, more);
+    li.append(open);
     return li;
   }));
 }
@@ -340,7 +338,7 @@ function drawTabs() {
     el.className = id === current ? 'tab on' : 'tab';
     el.dataset.id = id;
     const name = document.createElement('button');
-    name.append(iconEl(t.rec), t.rec.name);
+    name.append(iconEl(t.rec), label(t.rec));
     name.onclick = () => { current = id; show(); };
     const x = document.createElement('button');
     x.textContent = '×';
@@ -399,7 +397,7 @@ if ('serviceWorker' in navigator) {
     .catch(() => { $('status').textContent = '오프라인 준비 실패: 인터넷 연결 후 다시 열어 주세요.'; });
 }
 // ── 길게 눌러 끌어서 순서 바꾸기 ──
-function sortable(box, selector, canDrag, onDone) {
+function sortable(box, selector, canDrag, onDone, onHold) {
   let item = null, timer = 0, dragging = false, moved = false, x = 0, y = 0;
   const end = async () => {
     clearTimeout(timer);
@@ -408,13 +406,15 @@ function sortable(box, selector, canDrag, onDone) {
     removeEventListener('pointercancel', end);
     if (!dragging) { item = null; return; }
     dragging = false;
+    const held = item;
     item.classList.remove('drag');
     item = null;
     // 끌기 직후의 클릭은 무시
     const stop = e => { e.stopPropagation(); e.preventDefault(); };
     addEventListener('click', stop, true);
     setTimeout(() => removeEventListener('click', stop, true), 50);
-    if (moved) await onDone([...box.querySelectorAll(selector)].map(el => Number(el.dataset.id)));
+    if (!moved) onHold?.(Number(held.dataset.id));
+    else await onDone([...box.querySelectorAll(selector)].map(el => Number(el.dataset.id)));
   };
   const move = e => {
     if (!dragging) {
@@ -437,7 +437,11 @@ function sortable(box, selector, canDrag, onDone) {
     addEventListener('pointercancel', end);
   });
   box.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
-  box.addEventListener('contextmenu', e => e.preventDefault());
+  box.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    const hit = e.target.closest(selector);
+    if (hit && !item && e.button === 2) onHold?.(Number(hit.dataset.id)); // 마우스 오른쪽 클릭
+  });
 }
 
 sortable($('list'), 'li', () => !$('search').value.trim(), async ids => {
@@ -445,6 +449,9 @@ sortable($('list'), 'li', () => !$('search').value.trim(), async ids => {
   for (const rec of all) { rec.order = ids.indexOf(rec.id); await save(rec); }
   $('sort').value = 'manual';
   $('sort').onchange();
+}, async id => {
+  const rec = (await load()).find(r => r.id === id);
+  if (rec) menu(rec);
 });
 sortable($('tabs'), '.tab', () => tabs.size > 1, ids => {
   const next = ids.map(id => [id, tabs.get(id)]);
@@ -455,5 +462,5 @@ sortable($('tabs'), '.tab', () => tabs.size > 1, ids => {
 
 $('search').oninput = () => render();
 $('sort').onchange = () => { try { localStorage.setItem('hv-sort', $('sort').value); } catch {} render(); };
-try { $('sort').value = localStorage.getItem('hv-sort') || 'name'; } catch {}
+try { $('sort').value = localStorage.getItem('hv-sort') || 'manual'; } catch {}
 init().catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
