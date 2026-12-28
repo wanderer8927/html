@@ -131,7 +131,8 @@ dialog .row-btn.del{color:#ff8a80}
 #dock{gap:12px}
 #lock{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#000}
 #lock[hidden]{display:none}
-#code{width:min(220px,70vw);background:#111;color:#fff;border:1px solid #444;border-radius:12px;text-align:center;font-size:22px}
+/* 입력란은 보이지 않음. 화면을 누르면 터치 키보드가 뜨도록 전체를 덮음 */
+#code{position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:none;opacity:0;caret-color:transparent;font-size:22px}
 #sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #sky[hidden]{display:none}
 #home.live{text-shadow:0 1px 4px #0009}
@@ -166,7 +167,7 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet"><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet"><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v24</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v25</p></div></dialog>
 <dialog id="wallBox"><div class="sheet"><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
 <input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>

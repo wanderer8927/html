@@ -361,3 +361,12 @@ $('lock').onsubmit = async e => {
   $('lock').hidden = true;
   $('home').inert = false;
 };
+// 입력란을 누르지 않아도 하드웨어 키보드로 바로 입력
+addEventListener('keydown', e => {
+  if ($('lock').hidden || e.target === $('code') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Enter') $('lock').requestSubmit();
+  else if (e.key === 'Backspace') $('code').value = $('code').value.slice(0, -1);
+  else if (e.key.length === 1) $('code').value += e.key;
+  else return;
+  e.preventDefault();
+});
