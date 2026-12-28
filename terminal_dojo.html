@@ -19,9 +19,13 @@ button{font:inherit;background:#1f2937;color:#e5e7eb;border:0;border-radius:8px;
 #mission .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #term{flex:1;overflow:auto;padding:10px 12px;font:15px/1.45 "Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;cursor:text}
 .p{color:#cccccc}.e{color:#f87171}.ok{color:#fbbf24}
-#line{display:flex;gap:1ch;white-space:nowrap}
-#ps{flex-shrink:0}
-#in{flex:1;min-width:8ch;padding:0;background:transparent;border:0;outline:0;color:#f2f2f2;font:inherit;font-size:16px;caret-color:#f2f2f2}
+#line{position:relative}
+.c,#typed{color:#f9f1a5}
+#cur{display:inline-block;min-width:1ch;white-space:pre;vertical-align:top;box-shadow:inset 0 0 0 1px #f2f2f2}
+#line.focus #cur{animation:blink 1.06s step-end infinite}
+@keyframes blink{0%{background:#f2f2f2;color:#0c0c0c}50%{background:transparent;color:#f9f1a5;box-shadow:none}}
+#line.moved #cur{animation:none;background:#f2f2f2;color:#0c0c0c}
+#in{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;background:transparent;border:0;outline:0;font:inherit;font-size:16px;opacity:0}
 #keys{display:flex;gap:6px;overflow-x:auto;padding:6px 12px 8px;flex-shrink:0}
 #keys button{font-family:ui-monospace,Menlo,monospace;min-width:44px}
 dialog{background:#111827;color:#e5e7eb;border:1px solid #374151;border-radius:14px;width:min(520px,92vw)}
@@ -35,11 +39,11 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <body>
 <header><span class="tab">Windows PowerShell</span><span class="gap"></span><button id="bSet" aria-label="설정">⚙</button></header>
 <div id="mission" hidden></div>
-<div id="term"><span id="out"></span><div id="line"><span class="p" id="ps"></span><input id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="명령 입력"></div></div>
+<div id="term"><span id="out"></span><div id="line"><span class="p" id="ps"></span> <span id="typed"></span><span id="cur"> </span><span id="typed2" class="c"></span><input id="in" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="명령 입력"></div></div>
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.5</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.6</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -421,7 +425,7 @@ function gap(typed){
 }
 async function handle(){
   const v=$("in").value;$("in").value="";
-  print(prompt_()+" ","p");print(v+"\n");
+  print(prompt_()+" ","p");print(v,"c");print("\n");
   if(v.trim()){
     hist.push(v);hi=hist.length;
     const word=v.trim().toLowerCase();
@@ -468,6 +472,18 @@ $("in").addEventListener("keydown",e=>{
   else if(e.key==="ArrowDown"){e.preventDefault();move(1);}
   else if(e.key==="Tab"){e.preventDefault();complete();}
 });
+// 입력칸 내용을 네모 캐럿과 함께 화면에 옮김
+let shown="",still;
+function paint(){
+  const el=$("in"),v=el.value,at=el.selectionStart??v.length,on=document.activeElement===el;
+  const state=at+"|"+on+"|"+v;if(state===shown)return;shown=state;
+  const ch=v.slice(at)?String.fromCodePoint(v.codePointAt(at)):"";
+  $("typed").textContent=v.slice(0,at);$("cur").textContent=ch||" ";$("typed2").textContent=v.slice(at+ch.length);
+  $("line").classList.toggle("focus",on);
+  // 치는 동안에는 깜빡이지 않음
+  $("line").classList.toggle("moved",on);clearTimeout(still);still=setTimeout(()=>$("line").classList.remove("moved"),500);
+}
+setInterval(paint,50);["input","keyup","focus","blur"].forEach(t=>$("in").addEventListener(t,paint));
 ["Tab","↑","↓","\\","|",">","*","-","/","~",".",'"',"Enter"].forEach(k=>{
   const b=btn(k,()=>{if(k==="Tab")complete();else if(k==="↑")move(-1);else if(k==="↓")move(1);else if(k==="Enter")enter();else insert(k);$("in").focus();});
   b.onpointerdown=e=>e.preventDefault();$("keys").appendChild(b);
