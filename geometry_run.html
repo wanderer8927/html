@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>지오메트리 런</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b4f'/%3E%3Ccircle cx='47' cy='15' r='7' fill='%23ffe9a8'/%3E%3Cellipse cx='29' cy='38' rx='17' ry='16' fill='%23ff9f7a'/%3E%3Ccircle cx='30' cy='35' r='3' fill='%231d2b4f'/%3E%3Ccircle cx='40' cy='35' r='3' fill='%231d2b4f'/%3E%3Cpath d='M27 23 Q24 10 16 12' stroke='%238fe3b0' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect y='53' width='64' height='11' fill='%232f6b57'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d2b4f'/%3E%3Ccircle cx='47' cy='15' r='7' fill='%23ffe9a8'/%3E%3Crect x='13' y='22' width='33' height='31' rx='7' fill='%23ff9f7a'/%3E%3Ccircle cx='30' cy='35' r='3' fill='%231d2b4f'/%3E%3Ccircle cx='40' cy='35' r='3' fill='%231d2b4f'/%3E%3Cpath d='M27 23 Q24 10 16 12' stroke='%238fe3b0' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3Crect y='53' width='64' height='11' fill='%232f6b57'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{width:100%;height:100%;overflow:hidden;background:#111a33;font-family:-apple-system,system-ui,sans-serif;color:#fff;touch-action:none}
@@ -65,7 +65,7 @@ button.main{background:linear-gradient(120deg,#8b7bff,#e884c8);box-shadow:0 0 18
 
 <script>
 /*CORE-START*/
-const VERSION='v1.2';
+const VERSION='v1.3';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 
 function build(def){
@@ -346,7 +346,12 @@ function glow(x,y,r,color,a=1){
 function ellipse(x,y,rx,ry,c){cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,rx,ry,0,0,7);cx.fill();}
 const wrap=(v,m)=>((v%m)+m)%m;
 const rnd=n=>{const v=Math.sin(n*127.1+3.7)*43758.5453;return v-Math.floor(v);};
-let trail=[];
+let trail=[],spin=0,spinX=0;
+function box(x,y,w,h,r,c){
+  cx.fillStyle=c;cx.beginPath();cx.moveTo(x+r,y);
+  cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);
+  cx.closePath();cx.fill();
+}
 
 function backdrop(C,cam,clock,pulse,top,full){
   const g=cx.createLinearGradient(0,0,0,GROUND);
@@ -494,20 +499,27 @@ function draw(clock){
   trail.forEach((t,i)=>{const k=(i+1)/trail.length;glow(t.x-cam-(1-k)*14,t.y,5+k*13,C.accent,k*0.55);});
 
   if(mode!=='dead'){
-    const sq=s.mode==='walk'?Math.max(-.14,Math.min(.14,s.vy/sim.jv*.14)):0;
+    // 점프할 때 한 바퀴 돌고, 착지하면 바로 선다
+    const dx=s.x-spinX;spinX=s.x;
+    if(dx<0||dx>100)spin=0;
+    else if(s.mode==='walk'&&!s.ground)spin+=Math.PI*2*dx/(3.6*T);
+    else if(dx>0){const to=Math.round(spin/(Math.PI*2))*Math.PI*2;spin+=(to-spin)*0.4;}
     if(s.mode==='balloon'){
-      cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(px,py-16);cx.quadraticCurveTo(px-9,py-28,px-6,py-36);cx.stroke();
+      cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(px,py-18);cx.quadraticCurveTo(px-9,py-28,px-6,py-36);cx.stroke();
       glow(px-8,py-52,42,'#ffd98a',0.8);ellipse(px-8,py-52,17,20,'#ffe3a3');
     }
-    glow(px,py,46,'#ffb59a',0.65);
-    const g=cx.createRadialGradient(px-6,py-7,2,px,py,PW/2+3);g.addColorStop(0,'#fff1dc');g.addColorStop(0.5,'#ffb59a');g.addColorStop(1,'#f27ca8');
-    ellipse(px,py,PW/2*(1-sq),PW/2*(1+sq),g);
-    const tx=px-18,ty=py-29+Math.sin(clock*14)*3;
+    glow(px,py,48,'#ffb59a',0.65);
+    cx.save();cx.translate(px,py);cx.rotate(spin);
+    const h=PW/2,g=cx.createLinearGradient(-h,-h,h,h);g.addColorStop(0,'#fff1dc');g.addColorStop(0.45,'#ffb59a');g.addColorStop(1,'#f27ca8');
+    box(-h,-h,PW,PW,9,g);
+    cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=2;cx.stroke();
+    const tx=-18,ty=-29+Math.sin(clock*14)*3;
     cx.strokeStyle='#a8ffd6';cx.lineWidth=3;cx.lineCap='round';
-    cx.beginPath();cx.moveTo(px-3,py-17);cx.quadraticCurveTo(px-6,py-32,tx,ty);cx.stroke();
+    cx.beginPath();cx.moveTo(-3,-18);cx.quadraticCurveTo(-6,-32,tx,ty);cx.stroke();
     glow(tx,ty,13,'#a8ffd6',0.9);ellipse(tx,ty,3,3,'#fff');
-    ellipse(px+2,py-3,3,4,'#27184a');ellipse(px+13,py-3,3,4,'#27184a');
-    ellipse(px+3,py-4.5,1,1.2,'#fff');ellipse(px+14,py-4.5,1,1.2,'#fff');
+    ellipse(0,-3,3,4,'#27184a');ellipse(11,-3,3,4,'#27184a');
+    ellipse(1,-4.5,1,1.2,'#fff');ellipse(12,-4.5,1,1.2,'#fff');
+    cx.restore();
   }
   for(const p of parts){glow(p.x-cam,GROUND-p.y,6+18*p.life,p.color,Math.min(1,p.life*2));}
   // 반딧불
