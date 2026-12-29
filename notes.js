@@ -73,7 +73,7 @@ function itemRow(g, it) {
   li.dataset.id = it.id;
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
-  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.7초 안에 두 번 누르면 완료, 꾹 눌렀다 떼면 수정.
+  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.5초 안에 두 번 누르면 완료, 꾹 눌렀다 떼면 수정.
   // 스크롤하다 닿은 것은 빼고 셈
   let eat = false; // 완료·수정으로 화면이 바뀐 터치는 뒤따르는 click 이 새 버튼에 닿지 않게 막음
   const far = e => Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
@@ -127,8 +127,10 @@ function completeItem(g, it) {
   saveNotes(); drawNotes();
 }
 // 시간이 지나면 그 줄만 없앰 (목록을 다시 그리면 입력 중인 한글이 끊길 수 있음)
+// 만지거나 스크롤하는 중에 줄이 사라지면 아이패드에서 스크롤이 멈춰 버려, 손을 떼고 멈출 때까지 미룸
 function dropUndo(entry) {
   if (!undone.includes(entry)) return;
+  if (touching || Date.now() - scrolledAt < 400) return void setTimeout(() => dropUndo(entry), 200);
   undone = undone.filter(q => q !== entry);
   const row = [...$('noteList').children].find(li => li.dataset.undo === entry.item.id);
   if (!row) return;
@@ -205,8 +207,15 @@ function drawNotes() {
 // 항목 수정: 위의 입력칸에 내용을 불러와 고친 뒤 저장
 let editing = null; // { id, groupId: 입력칸을 띄운 노트 }
 let press = null, tap = null, scrolledAt = 0;
-const HOLD = 500, TWICE = 700; // 꾹 누르기, 두 번 터치 간격(ms)
+const HOLD = 500, TWICE = 500; // 꾹 누르기, 두 번 터치 간격(ms)
 $('panel').addEventListener('scroll', () => { scrolledAt = Date.now(); }, true);
+let touching = false;
+$('panel').addEventListener('touchstart', e => {
+  touching = true;
+  // 누른 줄이 그 사이 다시 그려져도 알림이 오도록 누른 곳에 직접 검
+  const up = ev => { touching = ev.touches.length > 0; };
+  for (const type of ['touchend', 'touchcancel']) e.target.addEventListener(type, up, { once: true, passive: true });
+}, { capture: true, passive: true });
 function endEdit() {
   const to = backTo;
   backTo = '';
