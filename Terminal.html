@@ -20,6 +20,12 @@ button:active{filter:brightness(1.7)}
 header button[hidden]{display:none}
 #mission:has(.peek:not([hidden])){padding-bottom:4px}
 #mission .peek{margin-top:8px;color:#fbbf24;white-space:pre-wrap;font-size:14px}
+/* 글자 위아래 빈칸을 없애, 버튼~정답과 정답~경계 여백을 글꼴과 상관없이 똑같이 12px 로 */
+@supports (text-box:trim-both cap alphabetic){
+  #mission .peek{text-box:trim-both cap alphabetic;margin-top:12px}
+  #mission .peek:not([hidden]) ~ .peek{margin-top:18px}
+  #mission:has(.peek:not([hidden])){padding-bottom:12px}
+}
 #mission .peek code{font-family:ui-monospace,Menlo,monospace;user-select:text}
 #mission .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 #term{flex:1;overflow:auto;padding:10px 12px;font:15px/1.45 "Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;cursor:text}
@@ -47,7 +53,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.15</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.16</div></dialog>
 <script>
 "use strict";
 /*CORE*/
