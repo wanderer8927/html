@@ -273,6 +273,20 @@ function drawRecord() {
   $('recordLog').replaceChildren(...rows);
   $('recordLog').scrollTop = $('recordLog').scrollHeight;
 }
+// 들어오자마자 누르지 않고도 스크롤되게: 키보드로 넘길 수 있게 초점을 주고,
+// 아이패드가 스크롤 영역을 놓치는 경우에 대비해 화면이 그려진 뒤 한 번 다시 잡게 함
+function readyRecord() {
+  const log = $('recordLog');
+  requestAnimationFrame(() => {
+    if (current !== 'record') return;
+    const at = log.scrollTop;
+    log.style.overflow = 'hidden';
+    log.offsetHeight;
+    log.style.overflow = '';
+    log.scrollTop = at;
+    if (!document.activeElement?.matches('input,textarea,select')) log.focus({ preventScroll: true });
+  });
+}
 function openRecord() {
   zoom?.cancel();
   home(false);

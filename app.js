@@ -359,6 +359,7 @@ function show() {
   drawLive();
   if (!$('panel').hidden) openNotes(current);
   focusKeys();
+  if (current === 'record') readyRecord();
 }
 
 function drawTabs() {
