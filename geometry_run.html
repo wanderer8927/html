@@ -72,7 +72,7 @@ button.main{background:linear-gradient(120deg,#8b7bff,#e884c8);box-shadow:0 0 18
 
 <script>
 /*CORE-START*/
-const VERSION='v2.06';
+const VERSION='v2.07';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 const ORB_R=T*0.55;   // 구슬 고리의 크기이자 누를 수 있는 범위
 const GRACE=0.6;      // 비행을 막 시작했을 때는 바닥에 닿아도 죽지 않는 시간
@@ -298,6 +298,21 @@ const rec=i=>save.rec[i]||(save.rec[i]={best:0,practice:0,stars:0,tries:0});
 
 /* ---------- 소리 ---------- */
 let ac=null,bus=null,timer=null,noise=null;
+// 아이패드 무음 모드에서도 스피커로 들리도록, 소리 없는 <audio> 를 함께 반복 재생 (audioSession 지정만으로는 안 들림)
+let keep=null;
+function keepAlive(){
+  if(!keep){
+    const n=4000,b=new Uint8Array(44+n),v=new DataView(b.buffer);   // 0.5초 8bit 무음 WAV
+    const txt=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i);};
+    txt(0,'RIFF');v.setUint32(4,36+n,true);txt(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);txt(36,'data');v.setUint32(40,n,true);
+    b.fill(128,44);
+    keep=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode.apply(null,b)));
+    keep.loop=true;keep.setAttribute('playsinline','');
+  }
+  if(keep.paused){const p=keep.play();if(p)p.catch(()=>{});}
+}
+const quiet=()=>{if(keep)keep.pause();};
 function audio(){
   const C=window.AudioContext||window.webkitAudioContext;
   if(!C)return null;
@@ -308,6 +323,7 @@ function audio(){
     noise=ac.createBuffer(1,ac.sampleRate*0.1,ac.sampleRate);
     const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   }
+  keepAlive();
   if(ac.state!=='running')ac.resume().catch(()=>{});
   return ac;
 }
@@ -849,7 +865,8 @@ function resume(){
   show(null);mode=pausedFrom;last=null;
   if(mode==='play')startMusic(time);
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();quiet();}});
+addEventListener('message',e=>{if(e.data&&e.data.viewerTab==='hide'){pause();quiet();}});
 addEventListener('blur',()=>{pointers.clear();keyHeld=false;});
 $('pauseBtn').onclick=pause;
 $('resumeBtn').onclick=resume;
