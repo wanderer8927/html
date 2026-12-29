@@ -204,9 +204,15 @@ function editItem(it) {
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
 }
-// 입력 중에 항목을 눌러도 입력칸의 초점을 그대로 두어 테두리가 깜빡이지 않게
+// 입력 중에 항목을 눌러도 입력칸의 초점을 그대로 두어 테두리가 깜빡이지 않게.
+// 마지막 항목 아래의 빈 여백을 누르면 입력을 그만둠
 for (const list of ['noteList', 'pickBox']) {
-  $(list).addEventListener('mousedown', e => { if (document.activeElement === $('noteText')) e.preventDefault(); });
+  $(list).addEventListener('mousedown', e => {
+    if (document.activeElement !== $('noteText')) return;
+    const last = $(list).lastElementChild;
+    if (last && e.clientY <= last.getBoundingClientRect().bottom) e.preventDefault();
+    else $('noteText').blur();
+  });
 }
 // Alt(Option)·Command·Ctrl + Enter 로 저장. (겸용 키보드의 alt 키는 아이패드에서 Command) 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
 for (const [field, button] of [['noteText', 'noteSave']]) {
