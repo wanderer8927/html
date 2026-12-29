@@ -81,14 +81,16 @@ function palette(m, { rise, set }) {
 const Sky = (() => {
   const layer = () => document.createElement('canvas');
   const back = layer(), front = layer();
-  let cv, g, W = 0, H = 0, on = false, raf = 0, last = 0, stars = [], ridges = [], clouds = [], puffs = [];
+  let cv, g, W = 0, H = 0, on = false, raf = 0, last = 0, stars = [], ridges = [], clouds = [], puffs = [], shown = '';
 
   const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   // 크기가 바뀔 때만 별·산·구름 모양을 새로 만듦 (같은 씨앗이라 모양은 늘 같음)
   function build() {
     const k = Math.min(devicePixelRatio || 1, 2);
-    W = Math.round(innerWidth * k); H = Math.round(innerHeight * k);
+    // 창 크기가 아니라 실제 보이는 크기에 맞춤 (어긋나면 해·달이 찌그러짐)
+    W = Math.round(cv.clientWidth * k); H = Math.round(cv.clientHeight * k);
+    shown = cv.clientWidth + 'x' + cv.clientHeight;
     for (const c of [cv, back, front]) { c.width = W; c.height = H; }
     const rnd = random(7);
     stars = Array.from({ length: 700 }, () => [rnd() * W, rnd() * H * .62, (rnd() * 1.1 + .4) * k, rnd() * .65 + .25]);
@@ -234,7 +236,10 @@ const Sky = (() => {
     on = false; cancelAnimationFrame(raf);
     $('sky').hidden = true;
   }
-  addEventListener('resize', () => { if (on) { build(); paint(); } });
+  // 화면 회전처럼 크기가 늦게 바뀌는 경우까지 잡음
+  new ResizeObserver(() => {
+    if (on && cv.clientWidth && cv.clientHeight && shown !== cv.clientWidth + 'x' + cv.clientHeight) { build(); paint(); }
+  }).observe($('sky'));
   return { start, stop };
 })();
 
