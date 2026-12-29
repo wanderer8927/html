@@ -85,6 +85,7 @@ function itemRow(g, it) {
     const touched = e.target;
     if (!p.sliding) p.timer = setTimeout(() => {
       press = tap = null;
+      shield(touched);
       editItem(it);
       // 아이패드는 손을 뗄 때라야 키보드를 띄울 수 있어, 뗄 때 입력칸에 초점을 다시 줌.
       // 그 터치가 새로 나온 버튼에 닿지 않게 click 도 막음
@@ -222,6 +223,17 @@ function drawNotes() {
   drawSync();
 }
 
+// 꾹 눌러 화면이 바뀌면 손가락 밑에 새 버튼이 올 수 있어, 손을 뗄 때까지 버튼이 눌린 모양을 내지 않게 함
+function shield(touched) {
+  const panel = $('panel'), types = ['touchend', 'touchcancel', 'pointerup', 'pointercancel'];
+  const lift = () => {
+    for (const type of types) { touched.removeEventListener(type, lift); removeEventListener(type, lift, true); }
+    setTimeout(() => panel.classList.remove('held'), 100);
+  };
+  panel.classList.add('held');
+  // 누른 줄은 다시 그려지며 화면에서 빠지므로 누른 곳에도 직접 검
+  for (const type of types) { touched.addEventListener(type, lift); addEventListener(type, lift, true); }
+}
 // 항목 수정: 위의 입력칸에 내용을 불러와 고친 뒤 저장
 let editing = null; // { id, groupId: 입력칸을 띄운 노트 }
 let press = null, tap = null, scrolledAt = 0;

@@ -4,6 +4,7 @@
 body{-webkit-font-smoothing:antialiased;font-family:ui-rounded,-apple-system,sans-serif}
 button{border-radius:14px;background:var(--accent);color:var(--accent-ink);transition:transform .12s,background .2s}
 button:active{transform:scale(.96)}
+#panel.held button{pointer-events:none;transform:none}
 button.sub{background:transparent;color:var(--accent)}
 button.del,button.sub.del{color:var(--danger)}
 input,select,textarea{border-radius:14px}
