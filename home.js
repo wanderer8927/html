@@ -626,19 +626,3 @@ const homeIcon = rec => rec && $('list')
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
 init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
-
-// ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
-// 검은 바탕을 3번 누르고 0.7초 동안 그대로 두면 열림 (4번 이상은 안 열림)
-const unlock = () => {
-  $('lock').hidden = true;
-  $('home').inert = false;
-};
-let taps = 0, tapTimer = 0;
-$('lock').addEventListener('pointerdown', () => clearTimeout(tapTimer));
-$('lock').addEventListener('pointerup', e => {
-  if (!e.isPrimary) return;
-  clearTimeout(tapTimer);
-  taps++;
-  tapTimer = setTimeout(() => { const n = taps; taps = 0; if (n === 3) unlock(); }, 700);
-});
-$('lock').addEventListener('pointercancel', () => { taps = 0; });
