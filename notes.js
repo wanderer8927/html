@@ -40,8 +40,8 @@ async function openNotes(fileId) {
   if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: COMMON, fileId: null, items: [] });
   const recs = await load();
   const all = recs.filter(r => !r.terminal || r.id === fileId);
-  // 파일은 없지만 뷰어의 Claude 화면과 수정 노트도 노트를 남길 수 있게
-  all.push({ id: 'claude', name: 'Claude' }, { id: 'notes', name: '수정 노트' });
+  // 파일은 없지만 뷰어의 Claude·Record 화면과 수정 노트도 노트를 남길 수 있게
+  all.push({ id: 'claude', name: 'Claude' }, { id: 'record', name: 'Record' }, { id: 'notes', name: '수정 노트' });
   for (const rec of all) {
     let g = groups.find(x => x.fileId === rec.id);
     if (!g) { // 같은 이름의 연결 안 된 노트가 있으면 이어 붙임
@@ -250,6 +250,7 @@ $('noteSave').onclick = () => {
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
 $('noteOpen').onclick = async () => {
   if (group()?.fileId === 'claude') { closeFolder(); openClaude(); return openNotes('claude'); }
+  if (group()?.fileId === 'record') { closeFolder(); openRecord(); return openNotes('record'); }
   const rec = (await load()).find(r => r.id === group()?.fileId);
   if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
   closeFolder();
