@@ -18,15 +18,13 @@ input,select,textarea{border-radius:14px}
 .seg button{flex:1;padding:8px 0;font-size:14px;border-radius:999px;background:none;color:var(--ink)}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 
-/* 노트 완료 되돌리기 */
-#undos button{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;padding:11px 18px 13px;font-size:14px;font-weight:700;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 26px #140f3860;animation:float-in .28s}
-#undos button::before{content:"↩";font-size:17px;line-height:1}
-#undos button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:.55;transform-origin:left;animation:undo-left 5s linear forwards}
-@keyframes undo-left{to{transform:scaleX(0)}}
-
 /* 확인한 노트는 화면 테마의 색(수정 노트의 글자·버튼 색)을 옅게 깔아 표시. 바로 바뀜 */
 #noteList li:not(.head){cursor:pointer}
 #noteList li.seen{background:color-mix(in srgb,var(--accent) 30%,var(--card));border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+/* 완료한 자리에 남는 되돌리기 줄: 다른 항목과 같은 높이·글자 크기 */
+#noteList li.undo{background:none;border:1px dashed var(--accent);box-shadow:none;cursor:default}
+#noteList li.undo .body{color:var(--sub)}
+#noteList li.undo button{font-weight:700}
 #noteList li.editing{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* 팝업 */

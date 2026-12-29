@@ -9,6 +9,8 @@ const fresh = file => fetch(`${file}?t=${Date.now()}`, { cache: 'no-store' }).th
 });
 const catalog = async () => JSON.parse(await fresh('apps.json')).filter(a => /^[\w-]+\.html$/.test(a.file));
 const same = (a, b) => a.replace(/^\uFEFF|\r/g, '') === b.replace(/^\uFEFF|\r/g, '');
+// 버전 표기: 소수점 뒤는 두 자리 (예전 표기 v1.9 = v1.09)
+const pad = v => v && v.replace(/\.(\d)(?!\d)/, '.0$1');
 const older = (next, now) => next && now && next.localeCompare(now, 'en', { numeric: true }) < 0;
 
 let updating = null, checkedAt = 0;
@@ -32,7 +34,7 @@ async function checkApps() {
     const linked = all.filter(r => !r.terminal && (r.source === app.file || (r.source === undefined &&
       (r.fileName === app.file || r.name === app.file || (app.title && titleOf(r.html) === app.title)))));
     for (const rec of linked) {
-      const was = appVersion(rec.html), now = appVersion(app.html);
+      const was = pad(appVersion(rec.html)), now = pad(appVersion(app.html));
       const change = !same(rec.html, app.html) && !older(now, was);
       if (!change && rec.source === app.file) continue;
       rec.source = app.file;
@@ -79,7 +81,7 @@ function notice(text) {
 function noticeViewer(used) {
   const now = $('viewerVer').textContent;
   let was = null;
-  try { was = localStorage.getItem('hv-version'); localStorage.setItem('hv-version', now); } catch { return; }
+  try { was = pad(localStorage.getItem('hv-version')); localStorage.setItem('hv-version', now); } catch { return; }
   if (was && was !== now) notice(`Viewer ${was} → ${now}`);
   else if (!was && used) notice(`Viewer ${now} 업데이트`); // 이전 버전을 적어 두기 전에서 올라온 경우
 }

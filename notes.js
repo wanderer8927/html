@@ -78,25 +78,61 @@ function itemRow(g, it) {
   return li;
 }
 
-// 완료: 바로 목록에서 지우고, 5초 동안 왼쪽 위의 되돌리기로 복원할 수 있음
+// 완료: 바로 지우고, 그 자리에 5초 동안 '되돌리기' 줄을 남김
+let undone = []; // { groupId, at: 되돌릴 위치, item, g }
 function completeItem(g, it) {
   const at = g.items.indexOf(it);
   if (at < 0) return;
   g.items.splice(at, 1);
+  for (const q of undone) if (q.groupId === g.id && q.at > at) q.at--;
+  const entry = { groupId: g.id, at, item: it, g };
+  undone.push(entry);
+  setTimeout(() => dropUndo(entry), 5000);
   saveNotes(); drawNotes();
-  const undo = document.createElement('button');
-  undo.textContent = '되돌리기';
-  undo.setAttribute('aria-label', '되돌리기: ' + it.text);
-  const timer = setTimeout(() => undo.remove(), 5000);
-  undo.onclick = () => {
-    clearTimeout(timer); undo.remove();
-    // 그 사이에 노트 묶음이 지워졌거나 백업을 불러왔을 수 있어 id로 다시 찾음
-    let now = groups.find(x => x.id === g.id);
-    if (!now) groups.push(now = { ...g, items: [] });
-    if (!now.items.some(x => x.id === it.id)) now.items.splice(at, 0, it);
-    saveNotes(); drawNotes();
-  };
-  $('undos').append(undo);
+}
+// 시간이 지나면 그 줄만 없앰 (목록을 다시 그리면 입력 중인 한글이 끊길 수 있음)
+function dropUndo(entry) {
+  if (!undone.includes(entry)) return;
+  undone = undone.filter(q => q !== entry);
+  const row = [...$('noteList').children].find(li => li.dataset.undo === entry.item.id);
+  if (!row) return;
+  const head = row.previousElementSibling, next = row.nextElementSibling;
+  if (head?.classList.contains('head') && (!next || next.classList.contains('head'))) head.remove();
+  row.remove();
+}
+function undoDone(entry) {
+  const k = undone.indexOf(entry);
+  if (k < 0) return;
+  // 뒤에 있던 다른 '되돌리기' 줄의 위치를 한 칸 밀어 순서를 지킴
+  undone.forEach((q, i) => {
+    if (i !== k && q.groupId === entry.groupId && (q.at > entry.at || (q.at === entry.at && i > k))) q.at++;
+  });
+  undone.splice(k, 1);
+  // 그 사이에 노트 묶음이 지워졌거나 백업을 불러왔을 수 있어 id로 다시 찾음
+  let now = groups.find(x => x.id === entry.groupId);
+  if (!now) groups.push(now = { ...entry.g, items: [] });
+  if (!now.items.some(x => x.id === entry.item.id)) now.items.splice(entry.at, 0, entry.item);
+  saveNotes(); drawNotes();
+}
+function undoRow(entry) {
+  const li = document.createElement('li');
+  li.className = 'undo';
+  li.dataset.undo = entry.item.id;
+  const body = document.createElement('div');
+  body.className = 'body';
+  body.textContent = '완료했어요';
+  const b = document.createElement('button');
+  b.className = 'sub'; b.textContent = '되돌리기';
+  b.setAttribute('aria-label', '되돌리기: ' + entry.item.text);
+  b.onclick = () => undoDone(entry);
+  li.append(body, b);
+  return li;
+}
+function rowsFor(g) {
+  const rows = shownItems(g).map(it => itemRow(g, it));
+  // 나중에 지운 것부터 끼워 넣어야 원래 순서가 됨
+  for (const q of [...undone].reverse()) if (q.groupId === g.id) rows.splice(q.at, 0, undoRow(q));
+  return rows;
 }
 
 function drawNotes() {
@@ -113,11 +149,13 @@ function drawNotes() {
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
-  const rows = g ? shownItems(g).map(it => itemRow(g, it))
-    : sum ? inOrder().filter(x => shownItems(x).length).flatMap(x => {
+  const rows = g ? rowsFor(g)
+    : sum ? inOrder().flatMap(x => {
+      const list = rowsFor(x);
+      if (!list.length) return [];
       const head = document.createElement('li');
       head.className = 'head'; head.textContent = x.name;
-      return [head, ...shownItems(x).map(it => itemRow(x, it))];
+      return [head, ...list];
     }) : [];
   $('noteList').replaceChildren(...rows);
   drawSync();
