@@ -49,13 +49,19 @@ async function cancelAsks(list) {
   drawClaude(); flush();
   return started;
 }
-// 요청한 노트 항목에 상태 표시: 예약 중(시계 그림)·요청함(빛 테두리만) / 답 받음(체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
+// 요청한 노트 항목에 상태 표시: 예약 중(시계 그림)·요청함(빛 테두리만) / 답 받음(반영된 버전, 버전이 없으면 체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
+// 고친 답에 처음 적힌 버전 번호
+const fixedIn = id => isFix(id) ? answerFor(id).match(/v\d+(\.\d+)*/)?.[0] : undefined;
 function markAsked() {
   const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
+  const vers = new Map();
   const state = new Map(groups.flatMap(g => g.items.flatMap(i => {
     const mine = sent.filter(([m]) => holds(m, g, i));
     if (!mine.length) return [];
     const open = mine.filter(([, answered]) => !answered);
+    // 같은 항목을 여러 번 보냈으면 마지막으로 고친 버전
+    const ver = !open.length && mine.map(([m]) => fixedIn(m.id)).filter(Boolean).pop();
+    if (ver) vers.set(i.id, ver);
     return [[i.id, !open.length ? '답 받음' : open.some(([m]) => m.sentAt) ? '요청함' : '예약 중']];
   })));
   for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) {
@@ -64,6 +70,8 @@ function markAsked() {
     row.classList.toggle('asked', !!s && s !== '답 받음' && !off);
     const icon = !!s && s !== '요청함' && !off;
     if (icon) text.dataset.state = s; else delete text.dataset.state;
+    const ver = icon && vers.get(row.dataset.id);
+    if (ver) text.dataset.ver = ver; else delete text.dataset.ver;
     // 그림 앞 간격은 여백이 아니라 띄어쓰기로: 그림이 다음 줄로 넘어가도 들여쓴 것처럼 보이지 않게
     const gap = text.childNodes[1];
     if (icon && !gap) text.append('  '); else if (!icon) gap?.remove();
