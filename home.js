@@ -36,6 +36,13 @@ for (const box of document.querySelectorAll('dialog')) {
   box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
 }
 
+// 오른쪽 아래 버튼: 누르면 펼치고, 다른 곳이나 항목을 누르면 접음
+document.addEventListener('click', e => {
+  const open = !!e.target.closest('#more') && !$('dock').classList.contains('open');
+  $('dock').classList.toggle('open', open);
+  $('more').setAttribute('aria-expanded', open);
+});
+
 $('home').addEventListener('click', e => {
   if (!$('panel').hidden && !e.target.closest('#homeNotes')) $('panel').hidden = true;
 });

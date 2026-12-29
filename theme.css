@@ -102,3 +102,19 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #clouds i:nth-child(6){--y:14%;--w:340px;--a:.6;--t:170s;--d:-125s;--x:30vw}
 @keyframes drift{from{transform:translateX(-100%)}to{transform:translateX(100vw)}}
 @media(prefers-reduced-motion:reduce){#clouds i{animation:none}}
+
+/* 배경 창: 색 고르기와 아래 버튼 사이 여백 */
+#wallGrid{margin-bottom:18px}
+
+/* 아래 메뉴: 오른쪽 아래 작은 버튼 하나, 누르면 4개가 펼쳐짐 */
+#home{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+#dock,#home.pale #dock{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));transform:none;flex-direction:column-reverse;align-items:flex-end;gap:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#dock button{flex-direction:row;justify-content:flex-end;gap:10px;width:auto;font-size:14px}
+#dock #more b{width:50px;height:50px;border-radius:50%}
+#dock #more svg{stroke-width:3.4}
+#dock button:not(#more){flex-direction:row-reverse;justify-content:flex-start;padding:6px 6px 6px 16px;border-radius:999px;background:var(--glass);color:var(--ink);border:1px solid var(--edge);text-shadow:none;box-shadow:0 8px 24px #0c08264d;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);animation:float-in .22s}
+#home.pale #dock button:not(#more){color:#39335e}
+#dock button:not(#more) b{width:38px;height:38px;border-radius:50%}
+#dock button:not(#more) svg{width:21px;height:21px}
+#dock:not(.open) button:not(#more){display:none}
+@media(prefers-reduced-motion:reduce){#dock button:not(#more){animation:none}}

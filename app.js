@@ -135,7 +135,7 @@ async function render() {
     ? byOrder
     : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
   $('empty').hidden = tiles.length > 0;
-  $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '"파일 열기"를 눌러 .html 파일을 추가하세요.';
+  $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '오른쪽 아래 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.';
   $('list').replaceChildren(...tiles.map(t => {
     if (t.rec) return appTile(t.rec);
     const li = el('li');
