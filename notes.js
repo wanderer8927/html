@@ -7,7 +7,7 @@ const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
 const saveNotes = () => req(meta('readwrite').put(groups, 'notes'))
-  .then(() => { drawSync(); queueSync(); })
+  .then(() => { drawSync(); queueSync(); sendAsk(); })
   .catch(() => say('노트를 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
 async function loadNotes() {
   groups = (await req(meta('readonly').get('notes'))) || [];
@@ -16,7 +16,7 @@ async function loadNotes() {
   const old = groups.filter(g => /^(terminal[._ ]?dojo(\.html)?|터미널)$/i.test(g.name));
   for (const g of old) g.name = 'Terminal';
   if (old.length) await saveNotes();
-  drawSync(); queueSync();
+  drawSync(); queueSync(); sendAsk();
 }
 function renameNotes(rec) {
   const g = groups.find(x => x.fileId === rec.id);
@@ -266,7 +266,44 @@ $('noteReply').onclick = async () => {
     box.textContent = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
   } catch (err) { box.textContent = err.message; }
 };
+// ── 요청 ── 노트 저장소에 release를 하나 만들면 Claude 예약 작업이 시작됨
+// 오프라인이면 sync.ask에 적어 두었다가 연결되면 보냄
+let askBusy = false, askError = '';
+async function sendAsk() {
+  if (!sync?.ask || askBusy || !navigator.onLine) return drawSync();
+  const c = sync;
+  askBusy = true; askError = ''; drawSync();
+  try {
+    await upload(); // 노트가 먼저 올라가야 함
+    if (syncing || pending()) {
+      if (syncError) throw new Error(syncError);
+      setTimeout(sendAsk, 3000);
+      return;
+    }
+    await requirePrivate(c);
+    const tag = 'ask-' + new Date().toISOString().replace(/\D/g, '');
+    await github(c, '/releases', { method: 'POST', body: JSON.stringify({ tag_name: tag, name: '뷰어 요청' }) });
+    if (sync === c) { delete c.ask; c.askedAt = Date.now(); await saveSync(); }
+  } catch (err) { askError = err.message; }
+  finally { askBusy = false; drawSync(); }
+}
+$('noteAsk').onclick = async () => {
+  if (!sync) return;
+  if (Date.now() - (sync.askedAt || 0) < 60000) return say('방금 보냈습니다. 1분 뒤에 다시 보낼 수 있습니다.');
+  sync.ask = true; await saveSync();
+  sendAsk();
+};
+function drawAsk() {
+  $('noteAsk').hidden = $('askState').hidden = !sync;
+  $('askState').textContent = askBusy ? '보내는 중…'
+    : askError ? '보내지 못했습니다. ' + askError
+    : sync?.ask ? '대기 중: 인터넷에 연결되면 보냅니다.'
+    : sync?.askedAt ? '마지막 요청: ' + new Date(sync.askedAt).toLocaleString('ko') : '';
+}
+addEventListener('online', () => setTimeout(sendAsk, 1000));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(sendAsk, 1000); });
 function drawSync() {
+  drawAsk();
   $('noteReply').hidden = !sync;
   if (!sync) showReply(false);
   const n = pending();
