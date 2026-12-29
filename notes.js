@@ -246,7 +246,29 @@ function pending() {
   const now = signatures(), sent = sync?.sent || {};
   return Object.keys({ ...sent, ...now }).filter(k => now[k] !== sent[k]).length;
 }
+// ── 답변 ── Claude가 노트 저장소의 replies.md에 남긴 글을 읽기만 함
+function showReply(on) {
+  $('replyBox').hidden = !on;
+  $('noteList').hidden = on;
+  $('noteReply').textContent = on ? '노트 보기' : '답변';
+  $('noteReply').setAttribute('aria-expanded', on);
+}
+$('noteReply').onclick = async () => {
+  if (!$('replyBox').hidden) return showReply(false);
+  if (!sync) return;
+  showReply(true);
+  const box = $('replyBox');
+  box.textContent = '불러오는 중…';
+  try {
+    const res = await github(sync, '/contents/replies.md', { may404: true });
+    if (!res.ok) return box.textContent = '아직 답변이 없습니다.';
+    const data = await res.json();
+    box.textContent = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
+  } catch (err) { box.textContent = err.message; }
+};
 function drawSync() {
+  $('noteReply').hidden = !sync;
+  if (!sync) showReply(false);
   const n = pending();
   $('noteSync').textContent = !sync ? 'GitHub 연결'
     : syncing ? '올리는 중…'
