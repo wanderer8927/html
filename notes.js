@@ -90,11 +90,21 @@ function drawNotes() {
 
 // 항목 수정 창: 저장 버튼을 눌러야만 저장 (바깥을 눌러도 닫히지 않음)
 let editing = null;
+// 터치키보드를 뺀 '실제로 보이는 영역'에 창을 맞춰 그 가운데에 놓음
+function fitEdit() {
+  const view = window.visualViewport, box = $('editBox');
+  if (!view || !box.open) return;
+  box.style.top = view.offsetTop + 'px';
+  box.style.height = view.height + 'px';
+}
+window.visualViewport?.addEventListener('resize', fitEdit);
+window.visualViewport?.addEventListener('scroll', fitEdit);
 function editItem(it) {
   editing = it;
   const field = $('editText');
   field.value = it.text;
   $('editBox').showModal();
+  fitEdit();
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
 }
