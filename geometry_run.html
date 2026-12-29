@@ -72,7 +72,7 @@ button.main{background:linear-gradient(120deg,#8b7bff,#e884c8);box-shadow:0 0 18
 
 <script>
 /*CORE-START*/
-const VERSION='v2.4';
+const VERSION='v2.5';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 const ORB_R=T*0.55;   // 구슬 고리의 크기이자 누를 수 있는 범위
 const GRACE=0.6;      // 비행을 막 시작했을 때는 바닥에 닿아도 죽지 않는 시간
@@ -633,12 +633,15 @@ function object(o,x,y,w,h,C,clock){
     cx.strokeStyle='#fff6b0';cx.lineWidth=3;cx.beginPath();cx.arc(mx,my,ORB_R+(b-1)*12,0,7);cx.stroke();
     ellipse(mx,my,8,8,'#ffffff');
     }else if(o.t==='spring'){
-    const bob=Math.sin(clock*5+o.x)*1.5;
-    glow(x+T/2,GROUND-14,40,C.aurora[0],0.7);
+    const bob=Math.sin(clock*5+o.x)*1.5, base=y+h;
+    cx.save();
+    if(o.down){cx.translate(0,2*y+h);cx.scale(1,-1);} // 거꾸로 구간에서는 천장에 붙여 그림
+    glow(x+T/2,base-14,40,C.aurora[0],0.7);
     cx.strokeStyle='#eafcff';cx.lineWidth=2;
-    [12,22,32].forEach((dx,i)=>{cx.beginPath();cx.moveTo(x+dx,GROUND-10);cx.quadraticCurveTo(x+dx+Math.sin(clock*4+i)*4,GROUND-5,x+dx,GROUND);cx.stroke();});
-    cx.fillStyle=C.aurora[0];cx.beginPath();cx.ellipse(x+T/2,GROUND-10+bob,22,13,0,Math.PI,0);cx.fill();
-    ellipse(x+15,GROUND-16+bob,3,2,'#fff');ellipse(x+29,GROUND-18+bob,2.5,2,'#fff');
+    [12,22,32].forEach((dx,i)=>{cx.beginPath();cx.moveTo(x+dx,base-10);cx.quadraticCurveTo(x+dx+Math.sin(clock*4+i)*4,base-5,x+dx,base);cx.stroke();});
+    cx.fillStyle=C.aurora[0];cx.beginPath();cx.ellipse(x+T/2,base-10+bob,22,13,0,Math.PI,0);cx.fill();
+    ellipse(x+15,base-16+bob,3,2,'#fff');ellipse(x+29,base-18+bob,2.5,2,'#fff');
+    cx.restore();
   }else if(o.t==='star'){
     if(stars.has(o))return;
     const mx=x+T/2,my=y+T/2+Math.sin(clock*4)*3;
