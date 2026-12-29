@@ -97,6 +97,7 @@ function drawNotes() {
   for (const id of ['noteText', 'noteSave']) { $(id).hidden = sum; $(id).disabled = !g; }
   $('noteCopy').disabled = !g && !sum;
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
+  $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
   $('noteText').value = drafts[groupId] || '';
   $('noteHide').textContent = hideDone ? '완료 보기' : '완료 숨기기';
   const rows = g ? shownItems(g).map(it => itemRow(g, it))
@@ -158,6 +159,15 @@ $('noteSave').onclick = () => {
   group().items.unshift({ id: uid(), text, done: false, at: Date.now() });
   delete drafts[groupId];
   saveNotes(); drawNotes();
+};
+// 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
+$('noteOpen').onclick = async () => {
+  const rec = (await load()).find(r => r.id === group()?.fileId);
+  if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
+  $('panel').hidden = true;
+  closeFolder();
+  if (rec.terminal) return openTerminal();
+  run(rec);
 };
 $('noteAddApp').onclick = async () => {
   const name = (await ask('노트를 만들 앱 이름', { input: '' }) || '').trim();
