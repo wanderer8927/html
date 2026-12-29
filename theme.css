@@ -197,3 +197,5 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #claudeSend{flex:none;width:42px;height:42px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
 #claudeSend:disabled{opacity:.35}
 @media(prefers-reduced-motion:reduce){.typing i{animation:none}}
+#view.full{background:#000}
+#view.full .bar{display:none}

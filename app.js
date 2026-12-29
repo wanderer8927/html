@@ -303,7 +303,14 @@ function tellHidden(shown) {
   for (const [id, t] of tabs) if (id !== shown && !t.screen) t.frame.contentWindow?.postMessage({ viewerTab: 'hide' }, '*');
 }
 
+// 지금 보고 있는 앱이 화면을 꽉 채워 달라고 하면 윗줄을 감춤 (사진 크게 보기)
+addEventListener('message', e => {
+  if (typeof e.data?.viewerFull !== 'boolean' || e.source !== tabs.get(current)?.frame.contentWindow) return;
+  $('view').classList.toggle('full', e.data.viewerFull);
+});
+
 function show() {
+  $('view').classList.remove('full');
   tellHidden(current);
   for (const [id, t] of tabs) t.frame.classList.toggle('on', id === current);
   drawTabs();
@@ -350,6 +357,7 @@ async function home(yes) {
   if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
   const rec = tabs.get(current)?.rec;
   tellHidden(null);
+  $('view').classList.remove('full');
   $('home').hidden = false;
   $('proxy').blur();
   for (const [id, t] of [...tabs]) if (t.rec.terminal) closeTab(id); // 홈에 오면 터미널은 닫힘
