@@ -168,13 +168,8 @@ function drawNotes() {
   const g = group(), sum = groupId === SUM, plain = sum && !editing; // 모아보기에서는 고칠 때만 입력칸이 보임
   for (const id of ['noteText', 'noteSave']) { $(id).hidden = plain; $(id).disabled = !g && !editing; }
   $('noteSave').textContent = editing ? '수정 저장' : '저장';
-<<<<<<< Updated upstream
   $('noteNow').hidden = !sync || plain; // GitHub 에 연결해야 요청할 수 있음
   $('noteNow').disabled = $('noteSave').disabled;
-=======
-  $('noteSaveRow').hidden = plain;
-  $('noteSaveAsk').disabled = !g && !editing;
->>>>>>> Stashed changes
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId || g.fileId === 'notes'; // 앱에 연결된 노트에서만
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
@@ -238,11 +233,7 @@ $('noteText').oninput = () => {
   if (editing) editing.text = $('noteText').value;
   else drafts[groupId] = $('noteText').value;
 };
-<<<<<<< Updated upstream
 // 저장하고 그 항목을 { g, it } 로 돌려줌 (쓴 내용이 없으면 아무것도 안 함)
-=======
-// 입력칸의 내용을 저장하고 [노트, 항목]을 돌려줌. 비어 있으면 아무것도 하지 않음
->>>>>>> Stashed changes
 function saveNote() {
   $('noteText').focus(); // 저장한 뒤 바로 다음 노트를 쓸 수 있게
   const text = $('noteText').value.trim();
@@ -252,11 +243,7 @@ function saveNote() {
     if (it) { it.text = text; it.seen = false; } // 내용이 바뀌면 확인 표시도 풂
     editing = null;
     saveNotes(); endEdit();
-<<<<<<< Updated upstream
     return it && { g: groups.find(x => x.items.includes(it)), it };
-=======
-    return it && [groups.find(g => g.items.includes(it)), it];
->>>>>>> Stashed changes
   }
   const g = group();
   g.added = Date.now(); // 완료해 지워도 순서가 남게
@@ -264,7 +251,6 @@ function saveNote() {
   g.items.unshift(it);
   delete drafts[groupId];
   saveNotes(); drawNotes();
-<<<<<<< Updated upstream
   return { g, it };
 }
 $('noteSave').onclick = () => { saveNote(); };
@@ -273,19 +259,6 @@ $('noteNow').onclick = async () => {
   const saved = saveNote();
   if (!saved) return;
   await addRequest('notes', lineOf(saved.g, saved.it), [saved.it.id]);
-=======
-  return [g, it];
-}
-$('noteSave').onclick = () => { saveNote(); };
-// 저장한 뒤 그 항목 하나를 바로 Claude에게 요청
-$('noteSaveAsk').onclick = async () => {
-  const saved = saveNote();
-  if (!saved) return;
-  const [g, it] = saved;
-  if (box.msgs.some(m => m.kind === 'notes' && !answerFor(m.id) && holds(m, g, it))) return notice('이미 요청한 항목입니다.');
-  await addRequest('notes', lineOf(g, it), [it.id]);
-  notice(navigator.onLine ? '저장하고 요청했습니다.' : '저장했습니다. 인터넷에 연결되면 요청을 보냅니다.');
->>>>>>> Stashed changes
 };
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
 $('noteOpen').onclick = async () => {
@@ -334,7 +307,6 @@ function setView(name) {
 for (const b of $('noteTabs').children) b.onclick = () => { backTo = ''; setView(b.dataset.view); };
 function drawSync() {
   drawClaude();
-  $('noteSaveAsk').hidden = !sync; // 요청은 GitHub에 연결했을 때만
   const n = pending();
   $('noteSync').textContent = !sync ? 'GitHub 연결'
     : syncing ? '올리는 중…'

@@ -420,7 +420,6 @@ function run(rec, from) {
   save(rec);
   current = rec.id;
   if (tabs.has(rec.id)) return show();
-  if (rec.terminal) full = true;
   const tab = { rec };
   tabs.set(rec.id, tab);
   mount(tab);
