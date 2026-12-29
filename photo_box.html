@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="v3">
+<meta name="app-version" content="v4">
 <title>사진 보관함</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff9a76%27/%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23d96aa7%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%236a55c9%27/%3E%3C/linearGradient%3E%3CclipPath%20id%3D%27c%27%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27/%3E%3C/clipPath%3E%3C/defs%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%27115%27%20fill%3D%27url%28%23g%29%27/%3E%3Crect%20x%3D%27136%27%20y%3D%27108%27%20width%3D%27240%27%20height%3D%27200%27%20rx%3D%2734%27%20fill%3D%27%23fff%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27%20fill%3D%27%23fff%27/%3E%3Cg%20clip-path%3D%27url%28%23c%29%27%3E%3Ccircle%20cx%3D%27184%27%20cy%3D%27232%27%20r%3D%2734%27%20fill%3D%27%23ffb25c%27/%3E%3Cpath%20d%3D%27M100%20400l104-106%2062%2060%2066-84%2080%2098v32z%27%20fill%3D%27%237a58c4%27/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -43,8 +43,8 @@ main{flex:1;overflow:auto;padding:0 8px 16px}
   <div id="pad"></div>
 </section>
 <section id="box" hidden>
-  <header><strong>사진 보관함</strong><button id="way" aria-label="넘기는 방향 바꾸기"></button><label id="add">사진 올리기<input id="file" type="file" accept="image/*" multiple aria-label="사진 올리기"></label></header>
-  <main><p class="note" id="msg" hidden></p><div id="grid"></div><p id="ver">v3</p></main>
+  <header><strong>사진 보관함</strong><button id="way" aria-label="넘기는 방향 바꾸기"></button><label id="add">사진 올리기<input id="file" type="file" multiple aria-label="사진 올리기"></label></header>
+  <main><p class="note" id="msg" hidden></p><div id="grid"></div><p id="ver">v4</p></main>
 </section>
 <div id="full" hidden><img id="big" alt=""></div>
 <script>
