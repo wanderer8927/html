@@ -566,11 +566,23 @@ $('wall').onclick = () => {
   }));
   $('wallAuto').textContent = wall.auto ? '시간에 따라 바뀌기 ✓' : '시간에 따라 바뀌기';
   drawTheme();
+  showPane('wallPane');
   $('wallBox').showModal();
 };
+// 위의 '배경 / 테마' 가운데 고른 쪽만 보여 줌
+function showPane(id) {
+  for (const b of $('wallTabs').children) {
+    const on = b.dataset.pane === id;
+    b.className = on ? 'on' : '';
+    b.setAttribute('aria-selected', on);
+    $(b.dataset.pane).hidden = !on;
+  }
+}
+for (const b of $('wallTabs').children) b.onclick = () => showPane(b.dataset.pane);
 function drawTheme() {
   for (const b of $('themeRow').children) {
-    const on = b.dataset.theme === theme;
+    // 아직 고르지 않았으면 지금 화면에 쓰이는 쪽을 표시
+    const on = b.dataset.theme === (document.documentElement.dataset.sky === 'day' ? 'light' : 'dark');
     b.className = on ? 'on' : '';
     b.setAttribute('aria-pressed', on);
   }

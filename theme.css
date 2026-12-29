@@ -12,10 +12,11 @@ input,select,textarea{border-radius:14px}
 /* 두 번 눌러도 확대되지 않게 (두 손가락 확대는 그대로) */
 :where(html,body,body *){touch-action:manipulation}
 
-/* 테마 고르기 */
-#themeRow{display:flex;gap:4px;padding:4px;margin-bottom:12px;border-radius:999px;background:var(--row)}
-#themeRow button{flex:1;padding:8px 0;font-size:14px;border-radius:999px;background:none;color:var(--ink)}
-#themeRow button.on{background:var(--accent);color:var(--accent-ink)}
+/* 배경 / 테마 */
+.seg[hidden]{display:none}
+.seg{display:flex;gap:4px;padding:4px;margin-bottom:12px;border-radius:999px;background:var(--row)}
+.seg button{flex:1;padding:8px 0;font-size:14px;border-radius:999px;background:none;color:var(--ink)}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
 
 /* 노트 완료 되돌리기 */
 #undos button{padding:7px 14px;font-size:13px;font-weight:600;border-radius:999px;background:var(--glass);color:var(--accent);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 8px 24px #140f3855,inset 0 1px 0 #ffffff26;animation:float-in .28s}
