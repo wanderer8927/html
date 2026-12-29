@@ -399,7 +399,7 @@ $('search').addEventListener('keydown', e => {
 });
 
 // ── 수정 노트에서 골라 보내기 ──
-const openItems = () => inOrder().flatMap(g => g.items.filter(i => !i.done).map(i => ({ g, i })));
+const openItems = () => screenOrder().flatMap(g => g.items.filter(i => !i.done).map(i => ({ g, i })));
 // 목록 ↔ 고르기 화면을 오갈 때 보던 항목이 같은 자리에 있게 함
 function topRow(list) {
   if (!list.getClientRects().length) return null;
