@@ -105,9 +105,6 @@ async function render() {
   const all = (await load()).filter(r => !r.terminal); // 숨김 터미널은 홈에 없음
   for (const r of all) if (r.icon === undefined) { r.icon = await findIcon(r.html); await save(r); }
   const q = $('search').value.trim().toLowerCase();
-  const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
-  const recent = $('sort').value === 'recent';
-  const manual = $('sort').value === 'manual';
   const tree = folderTree(all, await loadDirs(), false);
   const appOf = r => ({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
   // 폴더 안 모든 앱 (최근 사용·즐겨찾기 정렬에 씀)
@@ -125,11 +122,9 @@ async function render() {
     tiles.push({ id: TERM, items: term.items(null), name: 'Terminal', opened: Math.max(0, ...all.filter(r => r.term).map(r => r.opened || 0)),
       order: (await req(meta('readonly').get('termorder'))) ?? 1e9 });
   }
-  tiles.sort(manual
-    ? byOrder
-    : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
+  tiles.sort(byOrder);
   $('empty').hidden = tiles.length > 0;
-  $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '오른쪽 아래 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.';
+  $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '검색창 옆 + 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.';
   $('list').replaceChildren(...tiles.map(t => t.rec ? appTile(t.rec) : dirTile('f' + t.id, t.name, t.items, () => openFolder(t.id))));
 }
 
@@ -410,5 +405,3 @@ sortable($('tabs'), '.tab', {
 });
 
 $('search').oninput = () => render();
-$('sort').onchange = () => { try { localStorage.setItem('hv-sort', $('sort').value); } catch {} render(); };
-try { $('sort').value = localStorage.getItem('hv-sort') || 'manual'; } catch {}

@@ -36,7 +36,7 @@ for (const box of document.querySelectorAll('dialog:not(#editBox)')) {
   box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
 }
 
-// 오른쪽 아래 버튼: 누르면 펼치고, 다른 곳이나 항목을 누르면 접음
+// 검색창 옆 + 버튼: 누르면 펼치고, 다른 곳이나 항목을 누르면 접음
 document.addEventListener('click', e => {
   const open = !!e.target.closest('#more') && !$('dock').classList.contains('open');
   $('dock').classList.toggle('open', open);
@@ -407,8 +407,6 @@ sortable($('list'), 'li', {
     if (merge) await addToFolder(held.dataset.key, merge.dataset.key);
     else {
       await saveHomeOrder(els.map(li => li.dataset.key));
-      $('sort').value = 'manual';
-      try { localStorage.setItem('hv-sort', 'manual'); } catch {}
     }
     await render();
   }

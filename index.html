@@ -93,10 +93,6 @@ iframe.on{visibility:visible}
 .open .ico{width:72px;height:72px;border-radius:17px;font-size:34px;box-shadow:0 4px 12px #0005}
 .name{font-size:13px;text-shadow:0 1px 3px #0008}
 #empty,#status{color:#ffffffb0}
-#dock{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:18px;padding:12px 20px;border-radius:26px;background:#ffffff26;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-#dock button{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:0;background:none;color:#fff;font-size:12px;white-space:nowrap}
-#dock b{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:14px;background:linear-gradient(160deg,var(--icon-a),var(--icon-b))}
-#dock svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 :root{--tint:#2e2558;--icon-a:#a58bff;--icon-b:#6a48d8}
 .lifted{opacity:0}
 .ghost{position:fixed!important;left:0;top:0;z-index:50;margin:0;list-style:none;pointer-events:none;transform-origin:center;filter:drop-shadow(0 12px 16px #0007);color:#fff}
@@ -136,7 +132,6 @@ dialog .row-btn.del{color:#ff8a80}
 #toasts{position:fixed;z-index:6;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;width:max-content;max-width:92vw}
 .toast{display:flex;align-items:center;gap:14px;padding:10px 10px 10px 18px;border-radius:22px;background:#1c1c1ee8;color:#fff;font-size:15px}
 .toast button{padding:6px 14px;border-radius:14px;background:#ffffff30}
-#dock{gap:12px}
 #lock{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:#000}
 #lock[hidden]{display:none}
 /* 입력란은 보이지 않음. 화면을 누르면 터치 키보드가 뜨도록 전체를 덮음 */
@@ -153,12 +148,11 @@ dialog .row-btn.del{color:#ff8a80}
 <canvas id="sky" aria-hidden="true" hidden></canvas>
 <div id="clouds" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <main id="home" inert>
-  <div class="tools"><input id="search" type="search" placeholder="앱 검색" aria-label="앱 검색"><select id="sort" aria-label="정렬"><option value="manual">직접 정렬</option><option value="name">이름순</option><option value="recent">최근 사용순</option></select></div>
+  <div class="tools"><input id="search" type="search" placeholder="앱 검색" aria-label="앱 검색"><nav id="dock"><button id="more" aria-label="메뉴" aria-expanded="false"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b></button><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>배경</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav></div>
   <input id="picker" type="file" accept=".html,.htm,text/html,image/*,.ico" multiple hidden>
   <ul id="list"></ul>
-  <p id="empty">오른쪽 아래 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.</p>
+  <p id="empty">검색창 옆 + 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.</p>
   <p id="status"></p>
-  <nav id="dock"><button id="more" aria-label="메뉴" aria-expanded="false"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h.01M17 7h.01M7 17h.01M17 17h.01"/></svg></b></button><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>배경</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav>
 </main>
 <input id="proxy" aria-label="터미널 명령 입력" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
 <section id="view" hidden>
@@ -179,7 +173,7 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v34</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v35</p></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <dialog id="editBox"><div class="sheet"><div class="editbar"><button class="sub" id="editCancel">취소</button><strong>내용 수정</strong><button id="editSave">저장</button></div><textarea id="editText" aria-label="내용"></textarea></div></dialog>

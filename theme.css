@@ -62,16 +62,13 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 .tools input,.tools select{background-color:var(--row);border:1px solid var(--edge);border-radius:999px;color:#fff;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .tools select{background-color:#ffffff24}
 .open .ico{box-shadow:0 8px 20px #0c082640}
-#dock{padding:12px 16px;border-radius:32px;background:#ffffff1f;border:1px solid #ffffff2b;box-shadow:0 14px 40px #0c08264d}
-#dock b{border-radius:18px;box-shadow:inset 0 1px 0 #ffffff59,0 4px 12px #0c082633}
 #home.pale{color:#39335e;text-shadow:none}
-#home.pale .open,#home.pale #dock button{color:#39335e;text-shadow:none}
+#home.pale .open{color:#39335e;text-shadow:none}
 #home.pale .name{text-shadow:0 1px 6px #fff}
 #home.pale #empty,#home.pale #status{color:#6c668f}
 #home.pale .tools input,#home.pale .tools select{background-color:#ffffffa8;color:#39335e}
 #home.pale .tools input::placeholder{color:#8b85ac}
 #home.pale .tools select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237d77a0' stroke-width='2'/%3E%3C/svg%3E")}
-#home.pale #dock{background:#ffffff8c;border-color:#fff;box-shadow:0 14px 40px #5b4f9a26}
 .toast{background:var(--glass);color:var(--ink);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 10px 30px #140f3840;animation:float-in .28s}
 .toast button{background:var(--row-on);color:var(--accent)}
 
@@ -106,18 +103,6 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 /* 배경 창: 색 고르기와 아래 버튼 사이 여백 */
 #wallGrid{margin-bottom:18px}
 
-/* 아래 메뉴: 오른쪽 아래 작은 버튼 하나, 누르면 4개가 펼쳐짐 */
-#home{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
-#dock,#home.pale #dock{left:auto;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));transform:none;flex-direction:column-reverse;align-items:flex-end;gap:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-#dock button{flex-direction:row;justify-content:flex-end;gap:10px;width:auto;font-size:14px}
-#dock #more b{width:50px;height:50px;border-radius:50%}
-#dock #more svg{stroke-width:3.4}
-#dock button:not(#more){flex-direction:row-reverse;justify-content:flex-start;padding:6px 6px 6px 16px;border-radius:999px;background:var(--glass);color:var(--ink);border:1px solid var(--edge);text-shadow:none;box-shadow:0 8px 24px #0c08264d;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);animation:float-in .22s}
-#home.pale #dock button:not(#more){color:#39335e}
-#dock button:not(#more) b{width:38px;height:38px;border-radius:50%}
-#dock button:not(#more) svg{width:21px;height:21px}
-#dock:not(.open) button:not(#more){display:none}
-@media(prefers-reduced-motion:reduce){#dock button:not(#more){animation:none}}
 
 /* 폴더 창은 JS로 여는 효과를 주므로 CSS 효과를 겹치지 않음 (겹치면 한 번 튕김) */
 #folderPanel{animation:none}
@@ -125,3 +110,20 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #editText{background:var(--row);color:var(--ink);border:1px solid var(--line)}
 .open .ico.folder .ico.folder{display:block;padding:0;background:var(--folder) center/100% 100% no-repeat}
 .livedir .livedir{margin:6px 0 0}
+
+/* 메뉴: 검색창 옆 + 버튼, 누르면 아래로 목록 */
+.tools{position:relative;z-index:3;align-items:flex-start}
+#dock{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:0;width:40px;height:40px;padding:0;text-shadow:none}
+#dock button{display:flex;align-items:center;flex:none;padding:0;background:none;color:var(--ink);border-radius:0}
+#dock b{display:flex;align-items:center;justify-content:center}
+#dock svg{width:21px;height:21px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dock #more{justify-content:center;width:40px;height:40px;margin-bottom:8px;border-radius:50%;background:linear-gradient(160deg,var(--icon-a),var(--icon-b));box-shadow:inset 0 1px 0 #ffffff59,0 4px 14px #0c082640}
+#dock #more svg{width:22px;height:22px;stroke:#fff;stroke-width:2.4;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+#dock.open #more svg{transform:rotate(45deg)}
+#dock button:not(#more){flex-direction:row-reverse;justify-content:space-between;width:190px;padding:12px 16px;font-size:15px;background:var(--glass);border:solid var(--edge);border-width:0 1px;border-top:1px solid var(--line);-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);animation:float-in .22s}
+#dock button#add{border-radius:18px 18px 0 0;border-top-color:var(--edge)}
+#dock button#backup{border-radius:0 0 18px 18px;border-bottom:1px solid var(--edge);box-shadow:0 16px 30px #0c082640}
+#dock button:not(#more):active{background:var(--row-on);transform:none}
+#home.pale #dock button:not(#more){color:#39335e}
+#dock:not(.open) button:not(#more){display:none}
+@media(prefers-reduced-motion:reduce){#dock button:not(#more),#dock #more svg{animation:none;transition:none}}
