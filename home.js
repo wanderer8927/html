@@ -58,6 +58,7 @@ const LINE = {
   '파일 교체 (입력 내용 유지)': 'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
   '아이콘': 'M4 5h16v14H4zM4 17l5-5 4 4 3-3 4 4',
   'GitHub에서 가져오기': 'M12 4v11M8 11l4 4 4-4M5 20h14',
+  '자동 업데이트': 'M5 9a7 7 0 0112-3l2 2M19 4v4h-4M19 15a7 7 0 01-12 3l-2-2M5 20v-4h4',
   '사진에서 고르기': 'M4 5h16v14H4zM4 17l5-5 4 4 3-3 4 4',
   '이모지 입력': 'M12 3a9 9 0 100 18 9 9 0 000-18zM8.5 14q3.500 3 7 0M9 9.500v.5M15 9.500v.5'
 };
@@ -133,8 +134,22 @@ function menu(rec) {
   const settings = () => page('설정', [
     ['이름 변경', rename],
     ['파일 교체 (입력 내용 유지)', replace],
-    ['아이콘', icons, true]
+    ['아이콘', icons, true],
+    ['자동 업데이트', sources, true]
   ], main);
+  // 어느 GitHub 파일을 따라갈지 고름
+  const sources = async () => {
+    let list;
+    try { list = await catalog(); }
+    catch { return say('인터넷 연결을 확인해 주세요.'); }
+    const row = (text, value) => [(rec.source === value ? '✓ ' : '') + text, async () => {
+      rec.source = value;
+      await done();
+      await updating;
+      await updateApps(true);
+    }];
+    page('자동 업데이트', [...list.map(a => row(a.file, a.file)), row('끄기', false)], settings);
+  };
   const main = () => page(label(rec), [
     [rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }],
     ['설정', settings, true],
@@ -576,7 +591,7 @@ const homeIcon = rec => rec && $('list')
   .querySelector(rec.folder && !$('list').querySelector(`[data-key="a${rec.id}"]`)
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
-init().catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
+init().then(() => updateApps(true)).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
 
 // ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
 const LOCK = '1211b78610929c31e748981c4df7adba9b068e63fd887ec1a3b1af46c2dba1c1';

@@ -70,7 +70,7 @@ function drawNotes() {
   const count = list => list.filter(i => !i.done).length;
   const option = (name, id, n) => new Option(name + (n ? ` (${n})` : ''), id, false, id === groupId);
   const options = inOrder().map(g => option(g.name, g.id, count(g.items)));
-  options.splice(1, 0, option('모아보기', SUM, count(groups.flatMap(g => g.items))));
+  options.unshift(option('모아보기', SUM, count(groups.flatMap(g => g.items))));
   $('noteApp').replaceChildren(...options);
   const g = group(), sum = groupId === SUM;
   for (const id of ['noteText', 'noteSave']) { $(id).hidden = sum; $(id).disabled = !g; }

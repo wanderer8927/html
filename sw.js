@@ -1,6 +1,6 @@
 // 파일을 고치면 v1 → v2 로 올려 주세요.
-const CACHE = 'html-viewer-v41';
-const ASSETS = ['./', 'index.html', 'theme.css', 'drag.js', 'app.js', 'sky.js', 'notes.js', 'shell.js', 'home.js', 'terminal_dojo.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'html-viewer-v42';
+const ASSETS = ['./', 'index.html', 'theme.css', 'drag.js', 'app.js', 'sky.js', 'notes.js', 'shell.js', 'home.js', 'update.js', 'terminal_dojo.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
     .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
