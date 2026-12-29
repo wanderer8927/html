@@ -276,6 +276,15 @@ const typed = () => toTerm({ value: $('proxy').value, caret: $('proxy').selectio
 $('proxy').addEventListener('input', typed);
 $('proxy').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) typed(); });
 $('proxy').addEventListener('keydown', e => {
+  // 한글 자판의 Shift 대문자: Terminal.html 의 입력칸과 같은 처리
+  const k = /^Key([A-Z])$/.exec(e.code);
+  if (k && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !/^[A-Za-z]$/.test(e.key)) {
+    e.preventDefault();
+    const el = $('proxy');
+    el.setRangeText(k[1], el.selectionStart, el.selectionEnd, 'end');
+    typed();
+    return;
+  }
   if (e.isComposing || !['Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) return;
   e.preventDefault();
   typed();
