@@ -29,7 +29,10 @@ input,select,textarea{border-radius:14px}
 
 /* 팝업 */
 dialog::backdrop{background:var(--shade);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.sheet,#folderPanel{background:var(--glass);color:var(--ink);border:1px solid var(--edge);border-radius:30px;box-shadow:0 24px 70px #140f3855,inset 0 1px 0 #ffffff26;-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);animation:float-in .28s cubic-bezier(.2,.8,.2,1)}
+.sheet,#folderPanel{background:var(--glass);color:var(--ink);border:1px solid var(--edge);border-radius:30px;box-shadow:0 24px 70px #140f3855,inset 0 1px 0 #ffffff26;-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);animation:pop-in .36s cubic-bezier(.22,.9,.3,1);will-change:transform,opacity}
+dialog[open]::backdrop{animation:fade-in .36s ease-out}
+@keyframes pop-in{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes fade-in{from{opacity:0}}
 @keyframes float-in{from{opacity:0;transform:translateY(10px) scale(.96)}}
 .sheet{width:min(320px,90vw);padding:16px;outline:0}
 .title,#menuTitle{font-weight:600;font-size:17px}
@@ -103,10 +106,16 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 @keyframes changed{0%,60%{box-shadow:0 0 0 3px var(--accent);background:var(--row-on)}}
 #panel{border-radius:26px 0 0 26px;box-shadow:-10px 0 40px #140f3840}
 #noteList li{border-radius:16px;border:1px solid var(--line)}
+/* 예약했거나 요청 중인 항목은 주황색 (누른 항목의 보라색, 보낼 항목의 빛 테두리와 구분) */
+:root{--asked:#ffb84d}
+:root[data-sky=day]{--asked:#e88a00}
+#noteList li.asked,#pickBox label.asked{background:color-mix(in srgb,var(--asked) 24%,var(--card))}
+#noteList li.asked,#pickBox label.asked:not(.picked,:has(:focus-visible)){border-color:color-mix(in srgb,var(--asked) 70%,transparent)}
+#noteList li.asked.seen{background:color-mix(in srgb,var(--asked) 46%,var(--card))}
 /* 보낼 항목: 체크 상자 대신 테두리가 빛남. 테두리 두께는 같아서 글자 자리가 달라지지 않음 */
 #pickBox label{border:1px solid var(--line);transition:none}
 #pickBox label.picked,#pickBox label:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px 1px color-mix(in srgb,var(--accent) 65%,transparent)}
-@media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast{animation:none}button{transition:none}}
+@media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast,dialog[open]::backdrop{animation:none}button{transition:none}}
 
 /* 흘러가는 구름 (밝은 배경) */
 #clouds{position:fixed;inset:0;overflow:hidden;pointer-events:none}
@@ -168,8 +177,8 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #claudeLog .day{align-self:center;font-size:12px;color:var(--soft);margin:14px 0 8px}
 #claudeLog .me{align-self:flex-end;max-width:78%;padding:10px 16px;border-radius:22px 22px 6px 22px;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px #140f3830}
 #claudeLog .me.notes{display:flex;flex-direction:column;gap:8px;white-space:normal}
-#claudeLog .item{display:flex;gap:8px;align-items:baseline}
-#claudeLog .tag{flex:none;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+#claudeLog .item{display:flex;gap:8px;align-items:flex-start}
+#claudeLog .tag{flex:none;font-size:11px;line-height:18px;margin-top:3.75px;font-weight:600;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
 #claudeLog .what{white-space:pre-wrap}
 #claudeLog .state{align-self:flex-end;font-size:11px;color:var(--soft);padding:0 6px;margin-bottom:8px}
 #claudeLog .reply{align-self:flex-start;max-width:86%;padding:12px 16px;margin-bottom:14px;border-radius:22px 22px 22px 6px;background:var(--card);border:1px solid var(--edge);box-shadow:0 8px 22px #140f3820}

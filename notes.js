@@ -49,6 +49,7 @@ async function openNotes(fileId) {
   else if (!fileId || !group()) groupId = ALL;
   $('panel').hidden = false;
   drawNotes();
+  if (waiting()) fetchReplies(); // 답이 온 항목의 '요청 중' 색을 풂
 }
 
 const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
@@ -56,6 +57,7 @@ const shownItems = g => g.items;
 
 function itemRow(g, it) {
   const li = document.createElement('li');
+  li.dataset.id = it.id;
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
   // 항목을 누르면 '확인함' 표시 (다시 누르면 해제). 스크롤하다 닿은 것은 빼고 셈
@@ -176,6 +178,10 @@ function editItem(it) {
   const field = $('noteText');
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
+}
+// 입력 중에 항목을 눌러도 입력칸의 초점을 그대로 두어 테두리가 깜빡이지 않게
+for (const list of ['noteList', 'pickBox']) {
+  $(list).addEventListener('mousedown', e => { if (document.activeElement === $('noteText')) e.preventDefault(); });
 }
 // Alt(Option)·Command·Ctrl + Enter 로 저장. (겸용 키보드의 alt 키는 아이패드에서 Command) 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
 for (const [field, button] of [['noteText', 'noteSave']]) {

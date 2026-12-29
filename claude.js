@@ -11,6 +11,21 @@ async function claudeLoad() {
   drawClaude(); flush();
 }
 
+const lineOf = (g, i) => `- [${g.name}] ${i.text.replace(/\n/g, '\n  ')}`;
+// 아직 안 보낸 노트 요청은 완료한 항목을 빼고, 고친 항목은 지금 내용으로
+function textOf(m) {
+  if (m.sentAt || !m.items) return m.text;
+  return inOrder().flatMap(g => g.items.filter(i => m.items.includes(i.id) && !i.done).map(i => lineOf(g, i))).join('\n');
+}
+// 예약했거나 요청 중(답이 아직 없음)인 노트 항목을 색으로 표시. 목록은 다시 그리지 않고 색만 바꿈
+function markAsked() {
+  const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id));
+  const ids = new Set(open.flatMap(m => m.items || []));
+  const lines = new Set(open.filter(m => !m.items).flatMap(m => m.text.split(/\n(?=- \[)/))); // v2.06 까지 보낸 요청
+  const asked = new Set(groups.flatMap(g => g.items.filter(i => ids.has(i.id) || lines.has(lineOf(g, i))).map(i => i.id)));
+  for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) row.classList.toggle('asked', asked.has(row.dataset.id));
+}
+
 // replies.md 에서 그 요청 번호가 제목에 있는 구역만 골라냄
 function answerFor(id) {
   return box.replies.split(/^(?=## )/m)
@@ -23,8 +38,8 @@ const stateOf = m => answerFor(m.id) ? '답 도착'
   : askError ? '보내지 못했습니다. ' + askError
   : '보내는 중…';
 
-async function addRequest(kind, text) {
-  box.msgs.push({ id: 'ask-' + stamp(), kind, text, at: Date.now() });
+async function addRequest(kind, text, items) {
+  box.msgs.push({ id: 'ask-' + stamp(), kind, text, items, at: Date.now() });
   box.msgs = box.msgs.slice(-100);
   askError = '';
   await saveBox();
@@ -39,19 +54,32 @@ async function flush() {
   // 연달아 보내면 작업이 겹치므로 1분 간격으로 모아서 신호를 보냄
   const wait = 60000 - (Date.now() - box.releasedAt);
   if (wait > 0) { flushTimer = setTimeout(flush, wait); return drawClaude(); }
+  // 방금 완료한 항목은 '되돌리기'가 사라진 뒤에 빼고 보냄
+  if (todo.some(m => m.items && undone.some(q => m.items.includes(q.item.id)))) { flushTimer = setTimeout(flush, 1000); return drawClaude(); }
   const c = sync;
   flushing = true; askError = ''; drawClaude();
   try {
     await requirePrivate(c);
+    const sent = [], dropped = [];
     for (const m of todo) {
       const path = `/contents/requests/${m.id}.md`;
-      if (!(await github(c, path, { may404: true })).ok) {
-        await github(c, path, { method: 'PUT', body: JSON.stringify({ message: '요청 올림', content: base64(requestFile(m)) }) });
+      const old = await github(c, path, { may404: true });
+      const sha = old.ok ? (await old.json()).sha : undefined;
+      const text = textOf(m);
+      if (!text) { // 모두 완료한 요청은 보내지 않음 (올리다 만 파일이 있으면 지움)
+        if (sha) await github(c, path, { method: 'DELETE', body: JSON.stringify({ message: '요청 취소', sha }) });
+        dropped.push(m);
+        continue;
       }
+      if (!sha || m.items) await github(c, path, { method: 'PUT', body: JSON.stringify({ message: '요청 올림', content: base64(requestFile({ ...m, text })), sha }) });
+      sent.push([m, text]);
     }
-    await github(c, '/releases', { method: 'POST', body: JSON.stringify({ tag_name: 'run-' + stamp(), name: '뷰어 요청' }) });
-    box.releasedAt = Date.now();
-    for (const m of todo) m.sentAt = box.releasedAt;
+    if (sent.length) {
+      await github(c, '/releases', { method: 'POST', body: JSON.stringify({ tag_name: 'run-' + stamp(), name: '뷰어 요청' }) });
+      box.releasedAt = Date.now();
+      for (const [m, text] of sent) { m.text = text; m.sentAt = box.releasedAt; }
+    }
+    box.msgs = box.msgs.filter(m => !dropped.includes(m));
     await saveBox();
   } catch (err) { askError = err.message; }
   flushing = false; drawClaude();
@@ -80,7 +108,7 @@ const dayOf = t => new Date(t).toLocaleDateString('ko', { month: 'long', day: 'n
 function mine(m) {
   if (m.kind !== 'notes') return bubble('me', m.text);
   const d = bubble('me notes', '');
-  for (const item of m.text.split(/\n(?=- \[)/)) {
+  for (const item of textOf(m).split(/\n(?=- \[)/)) {
     const [, app, text] = item.match(/^- \[([^\]]*)\] ([\s\S]*)$/) || [0, '', item];
     const row = bubble('item', '');
     row.append(bubble('tag', app), bubble('what', text.replace(/\n {2}/g, '\n')));
@@ -99,7 +127,7 @@ function drawClaude() {
   drawAsk();
   if (!tabs.has('claude')) return;
   let day = '';
-  const rows = box.msgs.flatMap(m => {
+  const rows = box.msgs.filter(m => textOf(m)).flatMap(m => {
     const answer = answerFor(m.id), out = [];
     if (dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(mine(m), bubble('state', answer ? clock(m.at) : clock(m.at) + ' · ' + stateOf(m)));
@@ -185,11 +213,17 @@ function showPick(on) {
     let last = null;
     $('pickBox').replaceChildren(...openItems().flatMap(({ g, i }) => {
       const row = document.createElement('label'), check = document.createElement('input'), text = document.createElement('span');
+      row.dataset.id = i.id;
       check.type = 'checkbox';
       check.onchange = () => {
         if (check.checked) picked.add(i.id); else picked.delete(i.id);
         row.classList.toggle('picked', check.checked);
         drawAsk();
+      };
+      // 입력 중이면 초점을 옮기지 않고 고르기만 함 (label 은 누르면 체크 상자로 초점이 감)
+      row.onclick = e => {
+        if (document.activeElement !== $('noteText')) return;
+        e.preventDefault(); check.checked = !check.checked; check.onchange();
       };
       text.textContent = i.text;
       row.append(check, text);
@@ -201,11 +235,12 @@ function showPick(on) {
   drawAsk();
 }
 function drawAsk() {
+  markAsked();
   if (!sync && picked) return showPick(false);
   $('noteAsk').hidden = !sync;
   $('pickCancel').hidden = !picked;
   $('noteAsk').textContent = picked ? `보내기 (${picked.size})` : 'Claude에게 요청';
-  const last = [...box.msgs].reverse().find(m => m.kind === 'notes');
+  const last = [...box.msgs].reverse().find(m => m.kind === 'notes' && textOf(m));
   $('askState').hidden = !sync || (!picked && !last);
   $('askState').textContent = picked ? '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
 }
@@ -216,9 +251,9 @@ $('noteAsk').onclick = async () => {
   }
   const list = openItems().filter(({ i }) => picked.has(i.id));
   if (!list.length) return say('보낼 항목을 골라 주세요.');
-  const text = list.map(({ g, i }) => `- [${g.name}] ${i.text.replace(/\n/g, '\n  ')}`).join('\n');
+  const text = list.map(({ g, i }) => lineOf(g, i)).join('\n');
   showPick(false);
-  await addRequest('notes', text);
+  await addRequest('notes', text, list.map(({ i }) => i.id));
 };
 $('pickCancel').onclick = () => showPick(false);
 

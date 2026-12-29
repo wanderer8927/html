@@ -279,8 +279,8 @@ async function openFolder(key) {
   await drawFolder();
   if (!opened) return;
   $('folder').hidden = false;
-  $('folderPanel').animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-    { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  $('folderPanel').animate([{ transform: 'scale(.86)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+    { duration: 320, easing: 'cubic-bezier(.22,.9,.3,1)' });
 }
 function closeFolder() { opened = null; $('folder').hidden = true; }
 
@@ -604,17 +604,21 @@ $('wallPhoto').onclick = () => {
 };
 
 // ── 앱 열고 닫는 효과 ──
-let zoom = null;
+let zoom = null, corner = null; // corner 는 zoom 을 취소하면 함께 취소됨
 function zoomView(rect, opening) {
   zoom?.cancel();
   if (!rect?.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
   const small = {
     transform: `translate(${rect.left}px,${rect.top}px) scale(${rect.width / innerWidth},${rect.height / innerHeight})`,
-    opacity: 0, borderRadius: '80px'
+    opacity: 0
   };
-  const full = { transform: 'none', opacity: 1, borderRadius: '0px' };
-  zoom = $('view').animate(opening ? [small, full] : [full, small],
-    { duration: opening ? 320 : 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  const full = { transform: 'none', opacity: 1 };
+  const timing = { duration: opening ? 360 : 280, easing: 'cubic-bezier(.22,.9,.3,1)' };
+  zoom = $('view').animate(opening ? [small, full] : [full, small], timing);
+  // 둥근 모서리는 따로: 함께 움직이면 크기·투명도까지 화면을 매번 다시 그려 끊겨 보임
+  const round = [{ borderRadius: '80px' }, { borderRadius: '0px' }];
+  corner = $('view').animate(opening ? round : round.reverse(), timing);
+  zoom.oncancel = () => corner.cancel();
   return zoom.finished.then(() => true, () => false);
 }
 const homeIcon = rec => rec && $('list')
