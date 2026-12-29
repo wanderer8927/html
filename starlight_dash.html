@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version: 1.9 -->
+<!-- version: 2.0 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -74,7 +74,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.9</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v2.0</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -740,6 +740,9 @@ const lift=e=>{if(game)game.pointers.delete(e.pointerId)};
 cv.addEventListener('pointerup',lift);cv.addEventListener('pointercancel',lift);
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
+// 연주 화면을 두 번 두드려도 화면이 밀려 올라가지 않게 (입력은 pointer 이벤트로 받음)
+['touchstart','touchmove','touchend'].forEach(n=>cv.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('dblclick',e=>e.preventDefault());
 const KEYS={KeyA:1,KeyS:3,KeyD:5,KeyJ:7,KeyK:9,KeyL:11};
 addEventListener('keydown',e=>{
   if(!game)return;if(e.code==='Escape')return game.paused?resume():pause();

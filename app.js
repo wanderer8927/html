@@ -221,6 +221,23 @@ $('picker').onchange = async e => {
   render();
 };
 
+// 아이패드는 touch-action 만으로는 두 번 터치에 화면이 움직일 수 있어, 두 번째 터치의 기본 동작을 막음.
+// 버튼·입력칸은 그대로 두고, 손가락이 움직인 경우(스크롤)도 그대로 둠. pointer 이벤트에는 영향 없음.
+// 앱 화면에도 문자열로 넣으므로 바깥 변수를 쓰지 않음
+function guardDoubleTap() {
+  let last = -1e9, x = 0, y = 0;
+  addEventListener('touchstart', e => { const t = e.changedTouches[0]; x = t.clientX; y = t.clientY; }, { passive: true });
+  addEventListener('touchend', e => {
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - x, t.clientY - y) > 10) { last = -1e9; return; }
+    const twice = e.timeStamp - last < 400;
+    last = e.timeStamp;
+    const el = e.target.closest ? e.target : e.target.parentElement;
+    if (twice && e.cancelable && !el?.closest('button,a,input,textarea,select,label,summary,[contenteditable]')) e.preventDefault();
+  }, { passive: false });
+}
+guardDoubleTap();
+
 // 열린 파일 안에서 실행되는 코드: 파일별 저장 공간을 흉내 냄
 function shim(initial, key) {
   const post = data => parent.postMessage({ key, data }, '*');
@@ -259,7 +276,7 @@ function shim(initial, key) {
 
 function build(rec, nonce) {
   const json = v => JSON.stringify(v).replace(/</g, '\\u003c');
-  const script = `<script>(${shim})(${json(rec.store)},${json(nonce)})<\/script>`;
+  const script = `<script>(${shim})(${json(rec.store)},${json(nonce)});(${guardDoubleTap})()<\/script>`;
   const doctype = rec.html.match(/^\s*(<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i);
   const at = doctype ? doctype[0].length : 0;
   // 앱 화면에서도 두 번 눌러 확대되지 않게. 앱이 정한 touch-action 이 있으면 그쪽이 우선
