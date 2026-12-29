@@ -72,7 +72,7 @@ button.main{background:linear-gradient(120deg,#8b7bff,#e884c8);box-shadow:0 0 18
 
 <script>
 /*CORE-START*/
-const VERSION='v2.3';
+const VERSION='v2.4';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 const ORB_R=T*0.55;   // 구슬 고리의 크기이자 누를 수 있는 범위
 const GRACE=0.6;      // 비행을 막 시작했을 때는 바닥에 닿아도 죽지 않는 시간
@@ -607,7 +607,7 @@ function object(o,x,y,w,h,C,clock){
       if(bh>16)cx.strokeRect(x+xx+6,y+yy+6,bw-12,bh-12);
     }
     cx.strokeStyle=C.edge;cx.lineWidth=2.5;cx.strokeRect(x+1,y+1,w-2,h-2);
-    glow(x,y,18,C.edge,0.7);glow(x+w,y,18,C.edge,0.7);
+    if(o.y+o.h<8){glow(x,y,18,C.edge,0.7);glow(x+w,y,18,C.edge,0.7);} // 천장에 붙은 블록은 모서리 빛 없음
   }else if(o.t==='thorn'){
     cx.save();
     if(o.down){cx.translate(0,2*y+h);cx.scale(1,-1);}
