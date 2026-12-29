@@ -73,17 +73,29 @@ function itemRow(g, it) {
   li.dataset.id = it.id;
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
-  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.5초 안에 두 번 누르면 완료, 꾹 눌렀다 떼면 수정.
+  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.5초 안에 두 번 누르면 완료, 꾹 누르면 바로 수정.
   // 스크롤하다 닿은 것은 빼고 셈
-  let eat = false; // 완료·수정으로 화면이 바뀐 터치는 뒤따르는 click 이 새 버튼에 닿지 않게 막음
+  let eat = false; // 완료로 화면이 바뀐 터치는 뒤따르는 click 이 새 버튼에 닿지 않게 막음
   const far = e => Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
-  const drop = () => { clearTimeout(press?.timer); press = null; li.classList.remove('holding'); };
+  const drop = () => { clearTimeout(press?.timer); press = null; };
   li.onpointerdown = e => {
     drop(); eat = false;
     if (e.button) return;
     const p = press = { li, x: e.clientX, y: e.clientY, at: Date.now(), sliding: Date.now() - scrolledAt < 200 };
-    // 아이패드는 손을 뗄 때라야 키보드를 띄울 수 있어, 여기서는 눌린 모양만 보여 줌
-    if (!p.sliding) p.timer = setTimeout(() => { p.held = true; li.classList.add('holding'); }, HOLD);
+    const touched = e.target;
+    if (!p.sliding) p.timer = setTimeout(() => {
+      press = tap = null;
+      editItem(it);
+      // 아이패드는 손을 뗄 때라야 키보드를 띄울 수 있어, 뗄 때 입력칸에 초점을 다시 줌.
+      // 그 터치가 새로 나온 버튼에 닿지 않게 click 도 막음
+      touched.addEventListener('touchend', up => {
+        up.preventDefault();
+        if (editing?.id !== it.id) return;
+        const field = $('noteText');
+        field.blur(); field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+      }, { once: true, passive: false });
+    }, HOLD);
   };
   li.onpointermove = e => { if (press?.li === li && far(e)) drop(); };
   li.onpointercancel = drop;
@@ -94,7 +106,6 @@ function itemRow(g, it) {
     const moved = far(e);
     drop();
     if (p.sliding || moved) return;
-    if (p.held) { tap = null; eat = true; return editItem(it); }
     if (tap?.id === it.id && p.at - tap.at <= TWICE) {
       it.seen = tap.seen; // 첫 터치가 바꾼 표시는 되돌려 놓고 완료 (되돌리기 때 그대로)
       tap = null; eat = true;
