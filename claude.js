@@ -63,6 +63,12 @@ function progressText() {
   return `${all.size}개 중 ${all.size - left.size}개 완료`;
 }
 const fixedIn = id => isFix(id) ? answerFor(id).match(/v\d+(\.\d+)*/)?.[0] : undefined;
+// 분침은 5초에 한 바퀴, 시침은 실제 시계처럼 그 1/12 속도(60초에 한 바퀴)
+function runClock() {
+  const t = document.createElement('template');
+  t.innerHTML = '<svg class="run-clock" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path class="hour" d="M8 8l2.6 1.8"/><path class="min" d="M8 8V3.4"/></svg>';
+  return t.content.firstChild;
+}
 function markAsked() {
   const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
   const vers = new Map();
@@ -86,6 +92,9 @@ function markAsked() {
     // 그림 앞 간격은 여백이 아니라 띄어쓰기로: 그림이 다음 줄로 넘어가도 들여쓴 것처럼 보이지 않게
     const gap = text.childNodes[1];
     if (icon && !gap) text.append('  '); else if (!icon) gap?.remove();
+    // 작업 중 시계는 두 바늘이 따로 돌아야 해서 그림 파일(mask) 대신 SVG 를 넣음
+    const run = icon && !ver && s === '작업 중', face = text.querySelector('.run-clock');
+    if (run && !face) text.append(runClock()); else if (!run) face?.remove();
   }
 }
 
@@ -294,14 +303,16 @@ function drawRecord() {
   const now = rows.map(r => r.className + r.textContent).join('\n');
   if (now === recordDrawn) return;
   recordDrawn = now;
+  const first = !$('recordLog').childElementCount || $('recordLog').scrollHeight <= $('recordLog').clientHeight;
   $('recordLog').replaceChildren(...rows);
   $('recordLog').scrollTop = $('recordLog').scrollHeight;
+  if (first && current === 'record') readyRecord(); // 처음엔 짧다가 답을 받아 길어진 경우
 }
 // 들어오자마자 누르지 않고도 스크롤되게: 키보드로 넘길 수 있게 초점을 주고,
 // 아이패드가 스크롤 영역을 놓치는 경우에 대비해 화면이 그려진 뒤 한 번 다시 잡게 함
 function readyRecord() {
   const log = $('recordLog');
-  requestAnimationFrame(() => {
+  const grab = () => {
     if (current !== 'record') return;
     const at = log.scrollTop;
     log.style.overflow = 'hidden';
@@ -309,7 +320,10 @@ function readyRecord() {
     log.style.overflow = '';
     log.scrollTop = at;
     if (!document.activeElement?.matches('input,textarea,select')) log.focus({ preventScroll: true });
-  });
+  };
+  requestAnimationFrame(grab);
+  // 열리는 움직임(화면 확대) 중에 잡은 스크롤 영역은 아이패드가 놓칠 수 있어, 움직임이 끝난 뒤 한 번 더
+  zoom?.finished.then(() => requestAnimationFrame(grab), () => {});
 }
 function openRecord() {
   zoom?.cancel();
