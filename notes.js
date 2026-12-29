@@ -164,10 +164,10 @@ $('noteSave').onclick = () => {
 $('noteOpen').onclick = async () => {
   const rec = (await load()).find(r => r.id === group()?.fileId);
   if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
-  $('panel').hidden = true;
   closeFolder();
-  if (rec.terminal) return openTerminal();
-  run(rec);
+  if (rec.terminal) { $('proxy').value = ''; $('proxy').focus(); await openTerminal(); } // 누른 직후에 옮겨야 바로 입력됨
+  else run(rec);
+  await openNotes(rec.id); // 앱으로 옮겨가도 노트는 열린 채로
 };
 $('noteAddApp').onclick = async () => {
   const name = (await ask('노트를 만들 앱 이름', { input: '' }) || '').trim();

@@ -311,7 +311,10 @@ function drawTabs() {
     el.dataset.id = id;
     const name = document.createElement('button');
     name.append(iconEl(t.rec), label(t.rec));
-    name.onclick = () => { current = id; show(); };
+    name.onclick = () => {
+      current = id; show();
+      if (t.rec.terminal) $('proxy').focus(); // 터미널 탭으로 오면 바로 입력
+    };
     const x = document.createElement('button');
     x.textContent = '×';
     x.setAttribute('aria-label', t.rec.name + ' 탭 닫기');
@@ -347,6 +350,7 @@ async function home(yes) {
 }
 
 function run(rec, from) {
+  if (rec.terminal) $('proxy').focus(); // 누른 직후에 옮겨야 아이패드에서도 바로 입력됨
   zoom?.cancel();
   home(false);
   zoomView(from, true);

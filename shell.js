@@ -107,6 +107,7 @@ addEventListener('message', async e => {
   if (!tab || !tab.rec.terminal || !m || m.viewerShell !== 1) return; // 숨김 터미널로 지정한 앱만
   const win = e.source;
   if (m.op === 'value') { $('proxy').value = String(m.value); return; }
+  if (m.op === 'cwd') { liveAt = Array.isArray(m.path) ? m.path.map(String) : []; return drawLive(); }
   const reply = data => win.postMessage({ viewerShell: 1, req: m.req, ...data }, '*');
   if (m.op === 'tree' && $('proxy').value) typed();
   try {
@@ -120,6 +121,8 @@ addEventListener('message', async e => {
 let seen = null;
 let full = false; // 터미널 전체화면 여부 (마지막 선택 기억)
 try { full = localStorage.getItem('hv-full') === '1'; } catch {}
+let liveAt = []; // 터미널이 지금 들어가 있는 폴더 이름 경로
+let liveShown = '';
 async function drawLive() {
   const on = !!tabs.get(current)?.rec.terminal;
   $('split').hidden = !on;
@@ -127,6 +130,16 @@ async function drawLive() {
   $('live').hidden = !on || full;
   if (!on || full) { seen = null; return; }
   const snap = await snapshot();
+  // 터미널이 들어간 폴더를 찾아 그 안만 보여 줌
+  let here = { apps: snap.root, dirs: snap.dirs }, hereId = '';
+  const path = [];
+  for (const name of liveAt) {
+    const next = here.dirs.find(d => d.name === name);
+    if (!next) break;
+    here = next; hereId = next.id; path.push(name);
+  }
+  if (hereId !== liveShown) { seen = null; liveShown = hereId; } // 폴더를 옮긴 것은 '바뀜'으로 표시하지 않음
+  $('livePath').textContent = ['내 뷰어', ...path].join(' / ');
   const trash = (await loadAll()).filter(r => r.trashed);
   const recs = new Map((await load()).map(r => [r.id, r]));
   const now = new Map();
@@ -149,9 +162,10 @@ async function drawLive() {
     box.append(title, ...d.dirs.map(boxOf), ul);
     return mark(box, 'f' + d.id, d.name);
   };
-  const boxes = snap.dirs.map(boxOf);
+  const boxes = here.dirs.map(boxOf);
   const rootList = el('ul');
-  rootList.append(...snap.root.map(a => tile(a, '')));
+  rootList.append(...here.apps.map(a => tile(a, hereId)));
+  if (path.length && !boxes.length && !here.apps.length) boxes.push(el('p', 'hint', '비어 있음'));
   $('liveList').replaceChildren(...boxes, rootList);
   $('liveTrash').textContent = `휴지통 ${trash.length}`;
   seen = now;

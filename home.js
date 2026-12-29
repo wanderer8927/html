@@ -474,6 +474,9 @@ const WALLS = [ // [이름, 배경, 팝업 색, 아이콘 밝은 색, 어두운 
   ['새벽 안개', 'linear-gradient(170deg,#ffe5d4,#f1dbf3 50%,#cbe2ff)', '#b886c4', '#f4b0c6', '#c585bd', true]
 ];
 let wall = { preset: 0 };
+// 화면 테마: auto(배경에 맞춤) / light / dark
+let theme = 'auto';
+try { theme = localStorage.getItem('hv-theme') || 'auto'; } catch {}
 
 // 사진의 평균 색에서 색상은 살리고 밝기를 맞춤 (무채색 사진은 회색 유지)
 function photoIcons(tint) {
@@ -506,7 +509,8 @@ function applyWall() {
     pale = .299 * r + .587 * g + .114 * b > .65;
   }
   $('home').classList.toggle('pale', pale);
-  document.documentElement.dataset.sky = (live ? ['morning', 'day'].includes(timeSlot()) : pale) ? 'day' : 'night';
+  const autoDay = live ? ['morning', 'day'].includes(timeSlot()) : pale;
+  document.documentElement.dataset.sky = (theme === 'auto' ? autoDay : theme === 'light') ? 'day' : 'night';
   // 시간 배경에서는 버튼·아이콘 강조색도 하늘을 따라감 (다른 배경은 기본색)
   const style = document.documentElement.style, bright = document.documentElement.dataset.sky === 'day';
   if (live) {
@@ -561,7 +565,21 @@ $('wall').onclick = () => {
     return b;
   }));
   $('wallAuto').textContent = wall.auto ? '시간에 따라 바뀌기 ✓' : '시간에 따라 바뀌기';
+  drawTheme();
   $('wallBox').showModal();
+};
+function drawTheme() {
+  for (const b of $('themeRow').children) {
+    const on = b.dataset.theme === theme;
+    b.className = on ? 'on' : '';
+    b.setAttribute('aria-pressed', on);
+  }
+}
+for (const b of $('themeRow').children) b.onclick = () => {
+  theme = b.dataset.theme;
+  try { localStorage.setItem('hv-theme', theme); } catch {}
+  applyWall();
+  drawTheme();
 };
 $('wallAuto').onclick = async () => { $('wallBox').close(); await setWall({ preset: wall.preset, auto: true }); };
 // 켜 둔 채로 시간이 지나거나 앱으로 돌아오면 다시 확인

@@ -57,7 +57,6 @@ ul{list-style:none;padding:0}
 #noteList .done{text-decoration:line-through;color:var(--sub)}
 #noteList button{padding:2px 4px;font-size:14px}
 #undos{position:fixed;z-index:7;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-#undos button{padding:6px 12px;font-size:13px;border-radius:999px;background:#1c1c1ee8;color:#fff;box-shadow:0 4px 14px #0006}
 #view{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--card);padding-top:env(safe-area-inset-top)}
 #view[hidden]{display:none}
 .bar{border-bottom:1px solid var(--line);padding:0 4px;gap:2px;height:40px;flex:none}
@@ -154,7 +153,7 @@ dialog .row-btn.del{color:#ff8a80}
 <canvas id="sky" aria-hidden="true" hidden></canvas>
 <div id="clouds" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <main id="home" inert>
-  <div class="tools"><input id="search" type="search" placeholder="앱 검색" aria-label="앱 검색"><nav id="dock"><button id="more" aria-label="메뉴" aria-expanded="false"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b></button><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>배경</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav></div>
+  <div class="tools"><input id="search" type="search" placeholder="앱 검색" aria-label="앱 검색"><nav id="dock"><button id="more" aria-label="메뉴" aria-expanded="false"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b></button><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>화면</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav></div>
   <input id="picker" type="file" accept=".html,.htm,text/html,image/*,.ico" multiple hidden>
   <ul id="list"></ul>
   <p id="empty">검색창 옆 + 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.</p>
@@ -164,7 +163,7 @@ dialog .row-btn.del{color:#ff8a80}
 <section id="view" hidden>
   <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="split" hidden></button><button class="sub" id="note" aria-label="수정 노트"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
   <div id="body"><div id="stage"></div>
-    <div id="live" hidden><div class="livehead"><strong>내 뷰어</strong><button class="sub" id="liveTrash">휴지통</button></div><div id="liveList"></div></div>
+    <div id="live" hidden><div class="livehead"><strong id="livePath">내 뷰어</strong><button class="sub" id="liveTrash">휴지통</button></div><div id="liveList"></div></div>
   </div>
 </section>
 <aside id="panel" hidden>
@@ -181,8 +180,8 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="undos" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><p class="hint" id="menuVer"></p><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v1.3</p></div></dialog>
-<dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v1.4</p></div></dialog>
+<dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div class="title">화면</div><div id="themeRow" role="group" aria-label="테마"><button data-theme="auto">자동</button><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <dialog id="editBox"><div class="sheet"><div class="editbar"><button class="sub" id="editCancel">취소</button><strong>내용 수정</strong><button id="editSave">저장</button></div><textarea id="editText" aria-label="내용"></textarea></div></dialog>
 <dialog id="syncBox"><div class="sheet" tabindex="-1" autofocus><div class="title">GitHub로 노트 올리기</div>
