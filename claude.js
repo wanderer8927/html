@@ -79,11 +79,18 @@ function markAsked() {
   }
 }
 
-// replies.md 에서 그 요청 번호가 제목에 있는 구역만 골라냄
+// replies.md 에서 그 요청 번호가 제목에 있는 구역만 골라냄.
+// 요청마다 파일 전체를 다시 나누면 누를 때 늦어지므로, 내용이 바뀔 때까지 나눈 것과 찾은 답을 기억함
+const read = { from: null, parts: [], found: new Map() };
 function answerFor(id) {
-  return box.replies.split(/^(?=## )/m)
-    .filter(s => s.startsWith('## ') && s.split('\n')[0].includes(id))
-    .map(s => s.slice(s.indexOf('\n') + 1).trim()).filter(Boolean).join('\n\n');
+  if (read.from !== box.replies) {
+    read.from = box.replies;
+    read.parts = box.replies.split(/^(?=## )/m).filter(s => s.startsWith('## '))
+      .map(s => [s.split('\n')[0], s.slice(s.indexOf('\n') + 1).trim()]);
+    read.found.clear();
+  }
+  if (!read.found.has(id)) read.found.set(id, read.parts.filter(([head, body]) => head.includes(id) && body).map(p => p[1]).join('\n\n'));
+  return read.found.get(id);
 }
 // 답 제목의 "2026-12-29 18:03" (서울 시각)
 function answeredAt(id) {
