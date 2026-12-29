@@ -115,13 +115,21 @@ function itemRow(g, it) {
 }
 
 // 완료: 바로 지우고, 그 자리에 5초 동안 '되돌리기' 줄을 남김
-let undone = []; // { groupId, at: 되돌릴 위치, item, g }
+let undone = []; // { groupId, before: 완료할 때 그 앞에 있던 줄의 id 들, item, g }
+// 완료할 때마다 번호가 밀리므로 위치는 번호가 아니라 '앞에 있던 줄'로 기억함
+const place = (ids, q) => ids.reduce((at, id, i) => q.before.has(id) ? i + 1 : at, 0);
+// 화면에 보이는 순서: 남은 항목 사이에 '되돌리기' 줄을 끼운 것
+function lineUp(g) {
+  const lines = shownItems(g).map(it => ({ id: it.id, it }));
+  for (const q of undone) if (q.groupId === g.id) lines.splice(place(lines.map(l => l.id), q), 0, { id: q.item.id, q });
+  return lines;
+}
 function completeItem(g, it) {
   const at = g.items.indexOf(it);
   if (at < 0) return;
+  const ids = lineUp(g).map(l => l.id);
   g.items.splice(at, 1);
-  for (const q of undone) if (q.groupId === g.id && q.at > at) q.at--;
-  const entry = { groupId: g.id, at, item: it, g };
+  const entry = { groupId: g.id, before: new Set(ids.slice(0, ids.indexOf(it.id))), item: it, g };
   undone.push(entry);
   setTimeout(() => dropUndo(entry), 5000);
   saveNotes(); drawNotes();
@@ -141,15 +149,11 @@ function dropUndo(entry) {
 function undoDone(entry) {
   const k = undone.indexOf(entry);
   if (k < 0) return;
-  // 뒤에 있던 다른 '되돌리기' 줄의 위치를 한 칸 밀어 순서를 지킴
-  undone.forEach((q, i) => {
-    if (i !== k && q.groupId === entry.groupId && (q.at > entry.at || (q.at === entry.at && i > k))) q.at++;
-  });
   undone.splice(k, 1);
   // 그 사이에 노트 묶음이 지워졌거나 백업을 불러왔을 수 있어 id로 다시 찾음
   let now = groups.find(x => x.id === entry.groupId);
   if (!now) groups.push(now = { ...entry.g, items: [] });
-  if (!now.items.some(x => x.id === entry.item.id)) now.items.splice(entry.at, 0, entry.item);
+  if (!now.items.some(x => x.id === entry.item.id)) now.items.splice(place(now.items.map(x => x.id), entry), 0, entry.item);
   saveNotes(); drawNotes();
 }
 function undoRow(entry) {
@@ -166,12 +170,7 @@ function undoRow(entry) {
   li.append(body, b);
   return li;
 }
-function rowsFor(g) {
-  const rows = shownItems(g).map(it => itemRow(g, it));
-  // 나중에 지운 것부터 끼워 넣어야 원래 순서가 됨
-  for (const q of [...undone].reverse()) if (q.groupId === g.id) rows.splice(q.at, 0, undoRow(q));
-  return rows;
-}
+const rowsFor = g => lineUp(g).map(l => l.q ? undoRow(l.q) : itemRow(g, l.it));
 
 function drawNotes() {
   const count = list => list.filter(i => !i.done).length;
