@@ -324,6 +324,33 @@ addEventListener('message', e => {
   $('view').classList.toggle('full', e.data.viewerFull);
 });
 
+// ── 키 입력 넘겨주기 ── 사진 보관함이 잠겨 있으면 화면을 누르지 않아도 바로 암호를 칠 수 있게 함
+function focusKeys() {
+  const tab = tabs.get(current), now = document.activeElement;
+  const wants = !!tab && (tab.wantsKeys ?? current === 'gallery') && !$('view').hidden && $('home').hidden && $('lock').hidden;
+  if (!wants) return $('keys').blur();
+  // 노트 등 다른 칸에 입력 중이면 뺏지 않음
+  if (now?.matches?.('input,textarea,select') && now !== $('search') && now !== $('keys')) return;
+  $('keys').focus({ preventScroll: true });
+}
+addEventListener('message', e => {
+  if (typeof e.data?.viewerKeys !== 'boolean') return;
+  const tab = [...tabs.values()].find(t => t.frame.contentWindow === e.source);
+  if (!tab) return;
+  tab.wantsKeys = e.data.viewerKeys;
+  if (tab === tabs.get(current)) focusKeys();
+});
+$('keys').addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const key = e.key === 'Backspace' ? e.key : /^\d$/.test(e.key) ? e.key : e.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
+  if (!key) return;
+  e.preventDefault();
+  tabs.get(current)?.frame.contentWindow.postMessage({ viewerKey: key }, '*');
+});
+$('keys').addEventListener('input', () => { $('keys').value = ''; });
+for (const n of ['focus', 'pageshow']) addEventListener(n, () => setTimeout(focusKeys, 100));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(focusKeys, 100); });
+
 function show() {
   $('view').classList.remove('full');
   tellHidden(current);
@@ -331,6 +358,7 @@ function show() {
   drawTabs();
   drawLive();
   if (!$('panel').hidden) openNotes(current);
+  focusKeys();
 }
 
 function drawTabs() {
@@ -375,6 +403,7 @@ async function home(yes) {
   $('view').classList.remove('full');
   $('home').hidden = false;
   $('proxy').blur();
+  $('keys').blur();
   for (const [id, t] of [...tabs]) if (t.rec.terminal) closeTab(id); // 홈에 오면 터미널은 닫힘
   await render();
   if (await zoomView(homeIcon(rec), false) === false) return; // 닫는 중에 다시 열었으면 유지
@@ -412,6 +441,7 @@ $('search').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || searched() !== 'gallery') return;
   e.preventDefault();
   $('search').value = '';
+  $('keys').focus({ preventScroll: true }); // 누른 직후에 옮겨야 아이패드에서도 바로 입력됨
   render();
   openGallery().catch(() => say('사진 보관함을 열지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.'));
 });

@@ -208,3 +208,6 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #replyBox .tag{display:inline-block;font-size:12px;color:var(--accent);margin-right:6px}
 #replyBox .empty{color:var(--soft);text-align:center;padding:24px 0}
 #claudeLog button.moved{align-self:flex-start;background:none;border:1px solid var(--line);border-radius:14px;color:var(--accent);font-size:13px;padding:8px 14px;margin-bottom:14px}
+
+/* 앱에 키 입력을 넘겨주는 보이지 않는 입력란 (화면 키보드는 뜨지 않음) */
+#keys{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;caret-color:transparent;font-size:16px}
