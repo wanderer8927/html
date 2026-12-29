@@ -45,7 +45,7 @@ async function cancelAsk(g, i) {
   await saveBox();
   drawClaude(); flush();
 }
-// 요청한 노트 항목에 상태 표시: 예약 중·요청함(답이 아직 없음, 빛 테두리) / 답 받음. 목록은 다시 그리지 않고 표시만 바꿈
+// 요청한 노트 항목에 상태 표시: 예약 중(글자)·요청함(빛 테두리만) / 답 받음(체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
 function markAsked() {
   const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
   const state = new Map(groups.flatMap(g => g.items.flatMap(i => {
@@ -57,7 +57,7 @@ function markAsked() {
   for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) {
     const s = state.get(row.dataset.id), text = row.querySelector('.body, span');
     row.classList.toggle('asked', !!s && s !== '답 받음');
-    if (s) text.dataset.state = s; else delete text.dataset.state;
+    if (s && s !== '요청함') text.dataset.state = s; else delete text.dataset.state;
   }
 }
 
