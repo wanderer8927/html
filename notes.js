@@ -39,7 +39,11 @@ async function openNotes(fileId) {
   // 앱에 속하지 않는 공통 수정사항
   if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: COMMON, fileId: null, items: [] });
   const recs = await load();
-  const all = recs.filter(r => !r.terminal || r.id === fileId);
+  // 터미널에서 만든 txt 파일은 노트 대상이 아님. 전에 생긴 빈 칸은 치움 (적어 둔 노트가 있으면 남김)
+  const txt = new Set((await loadAll()).filter(r => r.txt).map(r => r.id));
+  const extra = g => txt.has(g.fileId) && !g.items.length;
+  if (groups.some(extra)) { groups = groups.filter(g => !extra(g)); saveNotes(); }
+  const all = recs.filter(r => !r.txt && (!r.terminal || r.id === fileId));
   // 파일은 없지만 뷰어의 Claude·Record 화면과 수정 노트도 노트를 남길 수 있게
   all.push({ id: 'claude', name: 'Claude' }, { id: 'record', name: 'Record' }, { id: 'notes', name: '수정 노트' });
   for (const rec of all) {
