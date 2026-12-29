@@ -43,7 +43,22 @@ ul{list-style:none;padding:0}
 #noteList{flex:1;overflow:auto;margin:0}
 #replyBox{flex:1;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border-radius:16px;padding:12px;font-size:14px}
 #replyBox[hidden]{display:none}
-#noteAsk[hidden],#askState[hidden]{display:none}
+#noteAsk[hidden],#askState[hidden],#pickCancel[hidden]{display:none}
+#noteAsk{flex:1}
+#pickBox{flex:1;overflow:auto}
+#pickBox[hidden]{display:none}
+#pickBox label{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:10px 13px;margin-bottom:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+#pickBox input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+#pickBox .head{font-weight:600;padding:4px}
+#claude{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;gap:8px;background:var(--bg);color:var(--fg);padding:calc(10px + env(safe-area-inset-top)) max(16px,calc(50% - 360px)) calc(10px + env(safe-area-inset-bottom))}
+#claude[hidden]{display:none}
+#claudeLog{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;-webkit-user-select:text;user-select:text}
+#claudeLog div{white-space:pre-wrap;overflow-wrap:anywhere;flex:none}
+#claudeLog .me,#claudeLog .reply{max-width:85%;border-radius:18px;padding:10px 14px}
+#claudeLog .me{align-self:flex-end;background:var(--accent);color:var(--accent-ink)}
+#claudeLog .reply{align-self:flex-start;background:var(--card);margin-bottom:8px}
+#claudeLog .state{align-self:flex-end;font-size:12px;color:var(--sub)}
+#claudeText{flex:1;min-width:0;height:76px;resize:none}
 #noteList li{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:12px;padding:10px;margin-bottom:8px}
 #noteList .body{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #noteList li.head{background:none;border:0;box-shadow:none;padding:4px 4px 0;margin-bottom:4px;font-weight:600}
@@ -172,16 +187,22 @@ dialog .row-btn.del{color:#ff8a80}
   <button id="noteSave">저장</button>
   <div class="row"><button class="sub" id="noteCopy">남은 항목 복사</button></div>
   <div class="row"><button class="sub" id="noteSync">GitHub 연결</button><button class="sub" id="noteReply" aria-expanded="false" hidden>답변</button></div>
-  <button id="noteAsk" hidden>Claude에게 요청</button>
+  <div class="row"><button id="noteAsk" hidden>Claude에게 요청</button><button class="sub" id="pickCancel" hidden>취소</button></div>
   <p class="hint" id="askState" hidden></p>
   <div id="replyBox" hidden></div>
+  <div id="pickBox" hidden></div>
   <ul id="noteList"></ul>
 </aside>
+<section id="claude" hidden>
+  <div class="row"><strong>Claude</strong><button class="sub" id="claudeClose">닫기</button></div>
+  <div id="claudeLog" aria-live="polite"></div>
+  <div class="row"><textarea id="claudeText" placeholder="Claude에게 보낼 글" aria-label="Claude에게 보낼 글"></textarea><button id="claudeSend">보내기</button></div>
+</section>
 <div id="folder" hidden><div id="folderPanel"><input id="folderName" aria-label="폴더 이름"><ul id="folderList"></ul><button class="row-btn" id="folderNew">+ 새 폴더</button><button class="row-btn del" id="folderDelete" hidden>빈 폴더 삭제</button><p class="hint">창 밖으로 끌어 놓으면 폴더에서 빠집니다.</p></div></div>
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><p class="hint" id="menuVer"></p><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer">v1.18</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer">v1.19</p></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div id="wallTabs" class="seg" role="tablist" aria-label="화면 설정"><button role="tab" data-pane="wallPane">배경</button><button role="tab" data-pane="themeRow">테마</button></div><div id="wallPane"><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div><div id="themeRow" class="seg" role="group" aria-label="테마" hidden><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <dialog id="syncBox"><div class="sheet" tabindex="-1" autofocus><div class="title">GitHub로 노트 올리기</div>
@@ -197,6 +218,7 @@ dialog .row-btn.del{color:#ff8a80}
 <script src="drag.js"></script>
 <script src="app.js"></script>
 <script src="sky.js"></script>
+<script src="claude.js"></script>
 <script src="notes.js"></script>
 <script src="shell.js"></script>
 <script src="update.js"></script>

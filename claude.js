@@ -1,0 +1,170 @@
+'use strict';
+// ── Claude에게 요청 ── 노트 저장소에 requests/ 파일을 올리고 release를 만들면 Claude 예약 작업이 시작됨
+// 답은 같은 저장소의 replies.md에서 읽음. 오프라인이면 적어 두었다가 연결되면 보냄
+let box = { msgs: [], replies: '', releasedAt: 0 }; // msgs: { id, kind: 'chat'|'notes', text, at, up, sentAt }
+let flushing = false, flushTimer = 0, askError = '', picked = null, drawn = '';
+const saveBox = () => req(meta('readwrite').put(box, 'claude'));
+const stamp = () => new Date().toISOString().replace(/\D/g, '');
+
+async function claudeLoad() {
+  box = (await req(meta('readonly').get('claude'))) || box;
+  drawClaude(); flush();
+}
+
+// replies.md 에서 그 요청 번호가 제목에 있는 구역만 골라냄
+function answerFor(id) {
+  return box.replies.split(/^(?=## )/m)
+    .filter(s => s.startsWith('## ') && s.split('\n')[0].includes(id))
+    .map(s => s.slice(s.indexOf('\n') + 1).trim()).filter(Boolean).join('\n\n');
+}
+const stateOf = m => answerFor(m.id) ? '답 도착'
+  : m.sentAt ? '보냄 · 답을 기다리는 중 (몇 분 걸릴 수 있음)'
+  : !navigator.onLine ? '대기 중: 인터넷에 연결되면 보냅니다'
+  : askError ? '보내지 못했습니다. ' + askError
+  : '보내는 중…';
+
+async function addRequest(kind, text) {
+  box.msgs.push({ id: 'ask-' + stamp(), kind, text, at: Date.now() });
+  box.msgs = box.msgs.slice(-100);
+  askError = '';
+  await saveBox();
+  drawClaude(); flush();
+}
+const requestFile = m => `# 요청\n\n종류: ${m.kind === 'notes' ? '체크한 노트' : '직접 쓴 글'}\n보낸 때: ${new Date(m.at).toLocaleString('sv')}\n\n${m.text}\n`;
+
+async function flush() {
+  clearTimeout(flushTimer);
+  const todo = box.msgs.filter(m => !m.sentAt);
+  if (!sync || flushing || !todo.length || !navigator.onLine) return drawClaude();
+  // 연달아 보내면 작업이 겹치므로 1분 간격으로 모아서 신호를 보냄
+  const wait = 60000 - (Date.now() - box.releasedAt);
+  if (wait > 0) { flushTimer = setTimeout(flush, wait); return drawClaude(); }
+  const c = sync;
+  flushing = true; askError = ''; drawClaude();
+  try {
+    await requirePrivate(c);
+    for (const m of todo) {
+      const path = `/contents/requests/${m.id}.md`;
+      if (!(await github(c, path, { may404: true })).ok) {
+        await github(c, path, { method: 'PUT', body: JSON.stringify({ message: '요청 올림', content: base64(requestFile(m)) }) });
+      }
+    }
+    await github(c, '/releases', { method: 'POST', body: JSON.stringify({ tag_name: 'run-' + stamp(), name: '뷰어 요청' }) });
+    box.releasedAt = Date.now();
+    for (const m of todo) m.sentAt = box.releasedAt;
+    await saveBox();
+  } catch (err) { askError = err.message; }
+  flushing = false; drawClaude();
+  if (!askError && box.msgs.some(m => !m.sentAt)) flush();
+}
+
+async function fetchReplies() {
+  if (!sync || !navigator.onLine) return;
+  try {
+    const res = await github(sync, '/contents/replies.md', { may404: true });
+    if (!res.ok) return;
+    const data = await res.json();
+    const text = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
+    if (text !== box.replies) { box.replies = text; await saveBox(); drawClaude(); }
+  } catch {} // 다음에 다시 확인
+}
+
+// ── 대화 화면 ──
+function bubble(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls; d.textContent = text; return d;
+}
+function drawClaude() {
+  drawAsk();
+  if ($('claude').hidden) return;
+  const rows = box.msgs.flatMap(m => {
+    const answer = answerFor(m.id);
+    return [bubble('me', m.text), bubble('state', stateOf(m)), ...(answer ? [bubble('reply', answer)] : [])];
+  });
+  if (!sync) rows.push(bubble('state', '먼저 노트의 "GitHub 연결"을 해 주세요.'));
+  else if (!rows.length) rows.push(bubble('state', '고칠 점이나 궁금한 것을 적어 주세요.'));
+  const now = rows.map(r => r.className + r.textContent).join('\n');
+  $('claudeSend').disabled = !sync;
+  if (now === drawn) return;
+  drawn = now;
+  $('claudeLog').replaceChildren(...rows);
+  $('claudeLog').scrollTop = $('claudeLog').scrollHeight;
+}
+function openClaude() {
+  drawn = '';
+  $('claude').hidden = false;
+  $('home').inert = true;
+  drawClaude(); flush(); fetchReplies();
+}
+$('claudeClose').onclick = () => { $('claude').hidden = true; $('home').inert = false; };
+$('claudeSend').onclick = () => {
+  const text = $('claudeText').value.trim();
+  if (!sync || !text) return;
+  $('claudeText').value = '';
+  $('claudeText').focus();
+  addRequest('chat', text);
+};
+$('claudeText').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !(e.altKey || e.metaKey || e.ctrlKey) || e.repeat) return;
+  e.preventDefault();
+  setTimeout(() => $('claudeSend').click()); // 한글 조합이 끝난 뒤에
+});
+$('search').addEventListener('input', () => {
+  if ($('search').value.trim().toLowerCase() !== 'claude') return;
+  $('search').value = '';
+  $('search').blur();
+  render();
+  openClaude();
+});
+
+// ── 수정 노트에서 골라 보내기 ──
+const openItems = () => inOrder().flatMap(g => g.items.filter(i => !i.done).map(i => ({ g, i })));
+function showPick(on) {
+  if (on) showReply(false);
+  picked = on ? new Set() : null;
+  $('pickBox').hidden = !on;
+  $('noteList').hidden = on;
+  if (on) {
+    let last = null;
+    $('pickBox').replaceChildren(...openItems().flatMap(({ g, i }) => {
+      const row = document.createElement('label'), check = document.createElement('input'), text = document.createElement('span');
+      check.type = 'checkbox';
+      check.onchange = () => { if (check.checked) picked.add(i.id); else picked.delete(i.id); drawAsk(); };
+      text.textContent = i.text;
+      row.append(check, text);
+      if (last === g) return [row];
+      last = g;
+      return [bubble('head', g.name), row];
+    }));
+  }
+  drawAsk();
+}
+function drawAsk() {
+  if (!sync && picked) return showPick(false);
+  $('noteAsk').hidden = !sync;
+  $('pickCancel').hidden = !picked;
+  $('noteAsk').textContent = picked ? `보내기 (${picked.size})` : 'Claude에게 요청';
+  const last = [...box.msgs].reverse().find(m => m.kind === 'notes');
+  $('askState').hidden = !sync || (!picked && !last);
+  $('askState').textContent = picked ? '고칠 항목을 체크해 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
+}
+$('noteAsk').onclick = async () => {
+  if (!picked) {
+    if (!openItems().length) return say('남은 항목이 없습니다.');
+    return showPick(true);
+  }
+  const list = openItems().filter(({ i }) => picked.has(i.id));
+  if (!list.length) return say('보낼 항목을 골라 주세요.');
+  const text = list.map(({ g, i }) => `- [${g.name}] ${i.text.replace(/\n/g, '\n  ')}`).join('\n');
+  showPick(false);
+  await addRequest('notes', text);
+};
+$('pickCancel').onclick = () => showPick(false);
+
+// 연결되면 보내고, 답을 기다리는 동안에는 1분마다 확인 (Claude 사용량은 들지 않음)
+const waiting = () => box.msgs.some(m => m.sentAt && !answerFor(m.id));
+const wake = () => { if (!document.hidden) { flush(); if (waiting()) fetchReplies(); } };
+addEventListener('online', () => setTimeout(wake, 1000));
+addEventListener('offline', () => drawClaude());
+document.addEventListener('visibilitychange', () => setTimeout(wake, 1000));
+setInterval(() => { if (!document.hidden && (!$('claude').hidden || !$('panel').hidden) && waiting()) fetchReplies(); }, 60000);
