@@ -255,7 +255,10 @@ let recordDrawn = '';
 function drawRecord() {
   if (!tabs.has('record')) return;
   let day = '';
-  const rows = history(() => true).reverse().flatMap(m => {
+  // 요청 내용이나 답에 검색어의 낱말이 모두 들어 있는 것만 (대소문자 구분 없음)
+  const words = $('recordFind').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = m => { const text = `${m.text ? textOf(m) : ''}\n${(answerFor(m.id) || '').replace(/\*\*|`/g, '')}`.toLowerCase(); return words.every(w => text.includes(w)); };
+  const rows = history(() => true).filter(found).reverse().flatMap(m => {
     const answer = answerFor(m.id), t = answer && answeredAt(m.id), out = [];
     if (m.at && dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(m.text ? mine(m) : bubble('me', '이 기기에 요청 내용이 남아 있지 않아요.'));
@@ -263,7 +266,7 @@ function drawRecord() {
     if (answer) out.push(bubble('reply', answer.replace(/\*\*|`/g, '')), bubble('when', `답변 ${t ? whenText(t) : '시각 모름'}`));
     return out;
   });
-  if (!rows.length) rows.push(bubble('day', '아직 기록이 없어요.'));
+  if (!rows.length) rows.push(bubble('day', words.length ? '찾는 내용이 없어요.' : '아직 기록이 없어요.'));
   const now = rows.map(r => r.className + r.textContent).join('\n');
   if (now === recordDrawn) return;
   recordDrawn = now;
@@ -276,9 +279,11 @@ function openRecord() {
   current = 'record';
   if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Record', icon: CLAUDE_ICON }, frame: $('record'), screen: true });
   recordDrawn = '';
+  $('recordFind').value = '';
   show();
   drawRecord(); fetchReplies();
 }
+$('recordFind').oninput = drawRecord;
 $('search').addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || searched() !== 'record') return;
   e.preventDefault();
