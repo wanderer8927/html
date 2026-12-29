@@ -49,8 +49,19 @@ async function cancelAsks(list) {
   drawClaude(); flush();
   return started;
 }
-// 요청한 노트 항목에 상태 표시: 예약 중(시계 그림)·요청함(빛 테두리만) / 답 받음(반영된 버전, 버전이 없으면 체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
+// 요청한 노트 항목에 상태 표시: 예약 중(시계)·대기(모래시계)·작업 중(도는 동그라미) / 답 받음(반영된 버전, 버전이 없으면 체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
 // 고친 답에 처음 적힌 버전 번호
+const started = m => !!m.sentAt && !!box.progress?.includes(m.id);
+// 이번에 보낸 묶음의 진행: 답이 아직 없는 요청(12시간 안)부터 지금까지 보낸 항목 가운데 끝난 개수
+function progressText() {
+  const sent = box.msgs.filter(m => m.kind === 'notes' && m.sentAt && !cancelled(m));
+  const open = sent.filter(m => !answerFor(m.id) && Date.now() - m.sentAt < 12 * 3600000);
+  if (!open.length) return '';
+  const from = Math.min(...open.map(m => m.sentAt));
+  const ids = m => (m.lines ? Object.keys(m.lines) : m.items || [m.id]).filter(id => !isOff(m, id));
+  const all = new Set(sent.filter(m => m.sentAt >= from).flatMap(ids)), left = new Set(open.flatMap(ids));
+  return `${all.size}개 중 ${all.size - left.size}개 완료`;
+}
 const fixedIn = id => isFix(id) ? answerFor(id).match(/v\d+(\.\d+)*/)?.[0] : undefined;
 function markAsked() {
   const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
@@ -62,13 +73,13 @@ function markAsked() {
     // 같은 항목을 여러 번 보냈으면 마지막으로 고친 버전
     const ver = !open.length && mine.map(([m]) => fixedIn(m.id)).filter(Boolean).pop();
     if (ver) vers.set(i.id, ver);
-    return [[i.id, !open.length ? '답 받음' : open.some(([m]) => m.sentAt) ? '요청함' : '예약 중']];
+    return [[i.id, !open.length ? '답 받음' : open.some(([m]) => started(m)) ? '작업 중' : open.some(([m]) => m.sentAt) ? '대기' : '예약 중']];
   })));
   for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) {
     const s = state.get(row.dataset.id), text = row.querySelector('.body, span');
     const off = !!picked && dropping.has(row.dataset.id);
     row.classList.toggle('asked', !!s && s !== '답 받음' && !off);
-    const icon = !!s && s !== '요청함' && !off;
+    const icon = !!s && !off;
     if (icon) text.dataset.state = s; else delete text.dataset.state;
     const ver = icon && vers.get(row.dataset.id);
     if (ver) text.dataset.ver = ver; else delete text.dataset.ver;
@@ -176,15 +187,21 @@ async function flush() {
   if (!askError && box.msgs.some(m => !m.sentAt || m.dirty)) flush();
 }
 
-async function fetchReplies() {
-  if (!sync || !navigator.onLine) return;
+// progress.md: 예약 작업이 시작한 요청 번호를 한 줄씩 적음. replies.md: 답
+async function fetchNote(name, key) {
   try {
-    const res = await github(sync, '/contents/replies.md', { may404: true });
-    if (!res.ok) return;
+    const res = await github(sync, '/contents/' + name, { may404: true });
+    if (!res.ok) return false;
     const data = await res.json();
     const text = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
-    if (text !== box.replies) { box.replies = text; await saveBox(); drawClaude(); }
-  } catch {} // 다음에 다시 확인
+    if (text === box[key]) return false;
+    box[key] = text; return true;
+  } catch { return false; } // 다음에 다시 확인
+}
+async function fetchReplies() {
+  if (!sync || !navigator.onLine) return;
+  const changed = await Promise.all([fetchNote('replies.md', 'replies'), fetchNote('progress.md', 'progress')]);
+  if (changed.some(Boolean)) { await saveBox(); drawClaude(); }
 }
 
 // ── 대화 화면 ──
@@ -485,7 +502,7 @@ function drawAsk() {
   $('noteAsk').textContent = !picked ? 'Claude에게 요청' : picked.size ? '보내기' : '저장';
   const last = [...box.msgs].reverse().find(m => m.kind === 'notes' && textOf(m));
   $('askState').hidden = !sync || (!picked && !last);
-  $('askState').textContent = picked ? pickNote || '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
+  $('askState').textContent = picked ? pickNote || '고칠 항목을 눌러 주세요.' : last ? (last.sentAt && !askError && progressText()) || '마지막 요청: ' + stateOf(last) : '';
 }
 $('noteAsk').onclick = async () => {
   if (!picked) {
