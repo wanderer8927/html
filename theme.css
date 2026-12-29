@@ -103,6 +103,9 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 @keyframes changed{0%,60%{box-shadow:0 0 0 3px var(--accent);background:var(--row-on)}}
 #panel{border-radius:26px 0 0 26px;box-shadow:-10px 0 40px #140f3840}
 #noteList li{border-radius:16px;border:1px solid var(--line)}
+/* 보낼 항목: 체크 상자 대신 테두리가 빛남. 테두리 두께는 같아서 글자 자리가 달라지지 않음 */
+#pickBox label{border:1px solid var(--line);transition:box-shadow .18s,border-color .18s}
+#pickBox label.picked,#pickBox label:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px 1px color-mix(in srgb,var(--accent) 65%,transparent)}
 @media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast{animation:none}button{transition:none}}
 
 /* 흘러가는 구름 (밝은 배경) */

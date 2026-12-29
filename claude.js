@@ -181,7 +181,11 @@ function showPick(on) {
     $('pickBox').replaceChildren(...openItems().flatMap(({ g, i }) => {
       const row = document.createElement('label'), check = document.createElement('input'), text = document.createElement('span');
       check.type = 'checkbox';
-      check.onchange = () => { if (check.checked) picked.add(i.id); else picked.delete(i.id); drawAsk(); };
+      check.onchange = () => {
+        if (check.checked) picked.add(i.id); else picked.delete(i.id);
+        row.classList.toggle('picked', check.checked);
+        drawAsk();
+      };
       text.textContent = i.text;
       row.append(check, text);
       if (last === g) return [row];
@@ -198,7 +202,7 @@ function drawAsk() {
   $('noteAsk').textContent = picked ? `보내기 (${picked.size})` : 'Claude에게 요청';
   const last = [...box.msgs].reverse().find(m => m.kind === 'notes');
   $('askState').hidden = !sync || (!picked && !last);
-  $('askState').textContent = picked ? '고칠 항목을 체크해 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
+  $('askState').textContent = picked ? '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
 }
 $('noteAsk').onclick = async () => {
   if (!picked) {
