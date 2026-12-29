@@ -42,7 +42,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.12</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.13</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -476,13 +476,12 @@ $("in").addEventListener("keydown",e=>{
   else if(e.key==="ArrowDown"){e.preventDefault();move(1);}
   else if(e.key==="Tab"){e.preventDefault();complete();}
 });
-// 기본은 영어: 한글 자판으로 쳐도 같은 자리의 영문자로 바꿈. "한/영" 버튼을 누르면 한글 그대로
-let hangul=false;
+// 영어 전용: 한글 자판으로 쳐도 같은 자리의 영문자로 바꿈
 const CHO="r R s e E f a q Q t T d w W c z x v g".split(" ");
 const JUNG="k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" ");
 const JONG=[""].concat("r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split(" "));
 const JAMO="r R rt s sw sg e E f fr fa fq ft fx fv fg a q Q qt t T d w W c z x v g k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" ");
-const eng=s=>hangul?s:s.replace(/[\u3131-\u3163\uac00-\ud7a3]/g,c=>{
+const eng=s=>s.replace(/[\u3131-\u3163\uac00-\ud7a3]/g,c=>{
   const n=c.charCodeAt(0);if(n<0xac00)return JAMO[n-0x3131];
   const i=n-0xac00;return CHO[i/588|0]+JUNG[i%588/28|0]+JONG[i%28];});
 function fixLang(){const el=$("in"),v=el.value,out=eng(v);if(out===v)return;const at=eng(v.slice(0,el.selectionStart??v.length)).length;el.value=out;el.setSelectionRange(at,at);}
@@ -502,8 +501,6 @@ setInterval(paint,50);["input","keyup","focus","blur"].forEach(t=>$("in").addEve
   const b=btn(k,()=>{if(k==="Tab")complete();else if(k==="↑")move(-1);else if(k==="↓")move(1);else if(k==="Enter")enter();else insert(k);$("in").focus();});
   b.onpointerdown=e=>e.preventDefault();$("keys").appendChild(b);
 });
-const lang=btn("영문",()=>{fixLang();hangul=!hangul;lang.textContent=hangul?"한글":"영문";shown="";paint();$("in").focus();});
-lang.onpointerdown=e=>e.preventDefault();$("keys").prepend(lang);
 const showList=()=>{const l=$("list");l.textContent="";
   MISSIONS.forEach((m,i)=>l.appendChild(btn((save.done.includes(i)?"✔ ":"　")+(i+1)+". "+m.n,()=>{$("dList").close();load(i);})));
   $("dList").showModal();};

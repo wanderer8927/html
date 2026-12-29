@@ -235,7 +235,7 @@ $('split').onclick = () => {
   drawLive();
 };
 $('search').addEventListener('keydown', async e => {
-  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'terminal') return;
+  if (e.key !== 'Enter' || e.isComposing || searched() !== 'terminal') return;
   e.preventDefault();
   $('search').value = '';
   $('proxy').value = '';
