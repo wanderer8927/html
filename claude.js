@@ -73,9 +73,8 @@ function markAsked() {
     const ver = icon && vers.get(row.dataset.id);
     if (ver) text.dataset.ver = ver; else delete text.dataset.ver;
     // 그림 앞 간격은 여백이 아니라 띄어쓰기로: 그림이 다음 줄로 넘어가도 들여쓴 것처럼 보이지 않게
-    // 버전 글씨는 원문에 더 붙여서 한 칸만 띄움
-    const gap = text.childNodes[1], space = ver ? ' ' : '  ';
-    if (!icon) gap?.remove(); else if (!gap) text.append(space); else if (gap.textContent !== space) gap.textContent = space;
+    const gap = text.childNodes[1];
+    if (icon && !gap) text.append('  '); else if (!icon) gap?.remove();
   }
 }
 
