@@ -49,7 +49,7 @@ async function cancelAsks(list) {
   drawClaude(); flush();
   return started;
 }
-// 요청한 노트 항목에 상태 표시: 예약 중(글자)·요청함(빛 테두리만) / 답 받음(체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
+// 요청한 노트 항목에 상태 표시: 예약 중(시계 그림)·요청함(빛 테두리만) / 답 받음(체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
 function markAsked() {
   const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
   const state = new Map(groups.flatMap(g => g.items.flatMap(i => {
@@ -89,7 +89,7 @@ function isFix(id) {
 const inNotes = m => m.kind === 'notes' || isFix(m.id);
 const stateOf = m => answerFor(m.id) ? '답 도착'
   : m.sentAt && cancelled(m) ? '취소함' + (m.dirty ? ' · 연결되면 반영' : '')
-  : m.sentAt ? '보냄 · 답을 기다리는 중 (몇 분 걸릴 수 있음)'
+  : m.sentAt ? '보냄 · 답을 기다리는 중'
   : !navigator.onLine ? '대기 중: 인터넷에 연결되면 보냅니다'
   : askError ? '보내지 못했습니다. ' + askError
   : '보내는 중…';
