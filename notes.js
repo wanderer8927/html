@@ -1,7 +1,7 @@
 'use strict';
 // ── 수정 노트와 백업 ──
 let groups = []; // { id, name, fileId, items: [{ id, text, done, at }] }
-let groupId = null, hideDone = false;
+let groupId = null;
 const ALL = 'all', SUM = 'sum'; // 전체 수정사항 / 모든 노트 모아보기(저장되는 노트가 아님)
 const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -50,19 +50,16 @@ async function openNotes(fileId) {
 }
 
 const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
-const shownItems = g => g.items.filter(i => !(hideDone && i.done));
+const shownItems = g => g.items;
 
 function itemRow(g, it) {
   const li = document.createElement('li');
-  const box = document.createElement('input');
-  box.type = 'checkbox'; box.checked = it.done;
-  box.onchange = () => { it.done = box.checked; saveNotes(); drawNotes(); };
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
   // 항목을 누르면 '확인함' 표시 (다시 누르면 해제). 스크롤하다 닿은 것은 빼고 셈
   li.onpointerdown = e => { press = { x: e.clientX, y: e.clientY, sliding: Date.now() - scrolledAt < 200 }; };
   li.onclick = e => {
-    if (e.target.closest('button, input')) return;
+    if (e.target.closest('button')) return;
     if (!press || press.sliding || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
     it.seen = !it.seen;
     li.classList.toggle('seen', it.seen);
@@ -75,7 +72,7 @@ function itemRow(g, it) {
     const b = document.createElement('button');
     b.className = 'sub'; b.textContent = text; b.onclick = fn; return b;
   };
-  li.append(box, body,
+  li.append(body,
     btn('수정', () => editItem(it)),
     btn('완료', () => completeItem(g, it)));
   return li;
@@ -116,7 +113,6 @@ function drawNotes() {
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
-  $('noteHide').textContent = hideDone ? '완료 보기' : '완료 숨기기';
   const rows = g ? shownItems(g).map(it => itemRow(g, it))
     : sum ? inOrder().filter(x => shownItems(x).length).flatMap(x => {
       const head = document.createElement('li');
@@ -191,7 +187,6 @@ $('noteDelApp').onclick = async () => {
   if (!await ask(`"${g.name}" 노트 ${g.items.length}개를 삭제할까요?`, { ok: '삭제', warn: true })) return;
   groups = groups.filter(x => x !== g); groupId = ALL; saveNotes(); drawNotes();
 };
-$('noteHide').onclick = () => { hideDone = !hideDone; drawNotes(); };
 $('noteCopy').onclick = async () => {
   const text = (groupId === SUM ? inOrder() : [group()]).map(g => {
     const open = g.items.filter(i => !i.done);
