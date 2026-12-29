@@ -422,7 +422,6 @@ function glide(list, from) {
     const now = row.getBoundingClientRect(), dy = from.has(key) ? from.get(key) - now.top : 0;
     if (dy) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], ease);
   }
-  list.animate([{ opacity: .4 }, { opacity: 1 }], ease);
 }
 function showPick(on, move = true) {
   if (!on && !picked) return;
