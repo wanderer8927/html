@@ -73,28 +73,44 @@ function itemRow(g, it) {
   li.dataset.id = it.id;
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
-  // 항목을 누르면 '확인함' 표시 (다시 누르면 해제). 스크롤하다 닿은 것은 빼고 셈
-  li.onpointerdown = e => { press = { x: e.clientX, y: e.clientY, sliding: Date.now() - scrolledAt < 200 }; };
+  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.7초 안에 두 번 누르면 완료, 꾹 눌렀다 떼면 수정.
+  // 스크롤하다 닿은 것은 빼고 셈
+  let eat = false; // 완료·수정으로 화면이 바뀐 터치는 뒤따르는 click 이 새 버튼에 닿지 않게 막음
+  const far = e => Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
+  const drop = () => { clearTimeout(press?.timer); press = null; li.classList.remove('holding'); };
+  li.onpointerdown = e => {
+    drop(); eat = false;
+    if (e.button) return;
+    const p = press = { li, x: e.clientX, y: e.clientY, at: Date.now(), sliding: Date.now() - scrolledAt < 200 };
+    // 아이패드는 손을 뗄 때라야 키보드를 띄울 수 있어, 여기서는 눌린 모양만 보여 줌
+    if (!p.sliding) p.timer = setTimeout(() => { p.held = true; li.classList.add('holding'); }, HOLD);
+  };
+  li.onpointermove = e => { if (press?.li === li && far(e)) drop(); };
+  li.onpointercancel = drop;
   // click 대신 pointerup: 빠르게 두 번 누를 때 확대 방지 코드가 두 번째 click 을 막아도 바로 바뀜
   li.onpointerup = e => {
-    if (e.button || e.target.closest('button')) return;
-    if (!press || press.sliding || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
+    const p = press;
+    if (e.button || p?.li !== li) return;
+    const moved = far(e);
+    drop();
+    if (p.sliding || moved) return;
+    if (p.held) { tap = null; eat = true; return editItem(it); }
+    if (tap?.id === it.id && p.at - tap.at <= TWICE) {
+      it.seen = tap.seen; // 첫 터치가 바꾼 표시는 되돌려 놓고 완료 (되돌리기 때 그대로)
+      tap = null; eat = true;
+      return completeItem(g, it);
+    }
+    tap = { id: it.id, at: p.at, seen: !!it.seen };
     it.seen = !it.seen;
     li.classList.toggle('seen', it.seen);
     saveNotes();
   };
+  li.ontouchend = e => { if (eat) e.preventDefault(); };
+  li.oncontextmenu = e => e.preventDefault();
   const body = document.createElement('div');
   body.className = it.done ? 'body done' : 'body';
   body.textContent = it.text;
-  const btn = (text, fn) => {
-    const b = document.createElement('button');
-    b.className = 'sub'; b.textContent = text; b.onclick = fn; return b;
-  };
-  const finish = btn('완료', () => completeItem(g, it));
-  finish.classList.add('finish'); // 누르는 영역을 넓힘 (theme.css)
-  const edit = btn('수정', () => editItem(it));
-  edit.classList.add('edit');
-  li.append(body, edit, finish);
+  li.append(body);
   return li;
 }
 
@@ -188,7 +204,8 @@ function drawNotes() {
 
 // 항목 수정: 위의 입력칸에 내용을 불러와 고친 뒤 저장
 let editing = null; // { id, groupId: 입력칸을 띄운 노트 }
-let press = null, scrolledAt = 0;
+let press = null, tap = null, scrolledAt = 0;
+const HOLD = 500, TWICE = 700; // 꾹 누르기, 두 번 터치 간격(ms)
 $('panel').addEventListener('scroll', () => { scrolledAt = Date.now(); }, true);
 function endEdit() {
   const to = backTo;
@@ -293,7 +310,7 @@ function pending() {
   return Object.keys({ ...sent, ...now }).filter(k => now[k] !== sent[k]).length;
 }
 // ── 화면 전환: 쓰기 · 목록 · 답변 ──
-let backTo = ''; // 목록에서 '수정'을 눌러 쓰기로 왔으면 끝난 뒤 돌아감
+let backTo = ''; // 목록에서 항목을 꾹 눌러 쓰기로 왔으면 끝난 뒤 돌아감
 const view = () => $('panel').dataset.view;
 function setView(name) {
   if (name !== 'list' && picked) showPick(false, false);
