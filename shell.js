@@ -119,8 +119,7 @@ addEventListener('message', async e => {
 
 // ── 분할 화면의 미리보기 ──
 let seen = null;
-let full = false; // 터미널 전체화면 여부 (마지막 선택 기억)
-try { full = localStorage.getItem('hv-full') === '1'; } catch {}
+let full = true; // 터미널 전체화면 여부. 터미널을 실행할 때마다 전체화면으로 시작
 let liveAt = []; // 터미널이 지금 들어가 있는 폴더 이름 경로
 let liveShown = '';
 async function drawLive() {
@@ -225,13 +224,14 @@ async function openTerminal() {
     rec.html = html;
     await save(rec);
   }
+  full = true;
   await render();
   run(rec);
+  drawLive(); // 이미 열려 있던 터미널도 전체화면으로
 }
 $('liveTrash').onclick = trashBox;
 $('split').onclick = () => {
   full = !full;
-  try { localStorage.setItem('hv-full', full ? '1' : '0'); } catch {}
   drawLive();
 };
 $('search').addEventListener('keydown', async e => {
