@@ -79,7 +79,9 @@ function itemRow(g, it) {
   };
   const finish = btn('완료', () => completeItem(g, it));
   finish.classList.add('finish'); // 누르는 영역을 넓힘 (theme.css)
-  li.append(body, btn('수정', () => editItem(it)), finish);
+  const edit = btn('수정', () => editItem(it));
+  edit.classList.add('edit');
+  li.append(body, edit, finish);
   return li;
 }
 

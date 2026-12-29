@@ -309,6 +309,7 @@ function showPick(on) {
     $('pickBox').replaceChildren(...openItems().flatMap(({ g, i }) => {
       const row = document.createElement('label'), check = document.createElement('input'), text = document.createElement('span');
       row.dataset.id = i.id;
+      row.classList.toggle('seen', !!i.seen); // 눌러 칠한 색은 고를 때도 그대로
       check.type = 'checkbox';
       check.onchange = () => {
         if (check.checked) picked.add(i.id); else picked.delete(i.id);

@@ -20,13 +20,16 @@ input,select,textarea{border-radius:14px}
 
 /* 확인한 노트는 화면 테마의 색(수정 노트의 글자·버튼 색)을 옅게 깔아 표시. 바로 바뀜 */
 #noteList li:not(.head){cursor:pointer;padding:10px 10px 10px 13px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-#noteList li.seen{background:color-mix(in srgb,var(--accent) 30%,var(--card));border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+#noteList li.seen,#pickBox label.seen{background:color-mix(in srgb,var(--accent) 30%,var(--card));border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 /* 완료한 자리에 남는 되돌리기 줄: 다른 항목과 같은 높이·글자 크기 */
 #noteList li.undo{background:none;border:1px dashed var(--accent);box-shadow:none;cursor:default}
 #noteList li.undo .body{color:var(--accent)}
 #noteList li.undo button{font-weight:700}
-#noteList button.finish{position:relative}
-#noteList button.finish::after{content:'';position:absolute;inset:-13px -10px -13px -4px}
+/* 수정·완료: 보이는 모양은 두고 누르는 영역만 넓힘. 긴 글의 위·아래 빈 곳은 눌러서 '확인함' 표시를 할 수 있게 위아래는 11px 까지만 */
+#noteList button.edit,#noteList button.finish{position:relative}
+#noteList button.edit::after,#noteList button.finish::after{content:'';position:absolute;inset:-11px -4px}
+#noteList button.edit::after{left:-8px}
+#noteList button.finish::after{right:-10px}
 #noteList li.editing{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* 팝업 */
@@ -108,9 +111,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 @keyframes changed{0%,60%{box-shadow:0 0 0 3px var(--accent);background:var(--row-on)}}
 #panel{border-radius:26px 0 0 26px;box-shadow:-10px 0 40px #140f3840}
 #noteList li{border-radius:16px;border:1px solid var(--line)}
-/* 예약했거나 요청 중인 항목: 테마 색 바탕에 빛 테두리 (누른 항목과는 빛 테두리로 구분) */
-#noteList li.asked,#pickBox label.asked{background:color-mix(in srgb,var(--accent) 18%,var(--card))}
-#noteList li.asked.seen{background:color-mix(in srgb,var(--accent) 42%,var(--card))}
+/* 예약했거나 요청 중인 항목은 아래의 빛 테두리로만 표시. 바탕색은 '확인함' 표시에만 씀 */
 /* 보낼 항목: 체크 상자 대신 테두리가 빛남. 테두리 두께는 같아서 글자 자리가 달라지지 않음 */
 #pickBox label{border:1px solid var(--line);transition:none}
 #noteList li.asked,#pickBox label.asked,#pickBox label.picked,#pickBox label:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px 1px color-mix(in srgb,var(--accent) 65%,transparent)}
