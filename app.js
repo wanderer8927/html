@@ -289,7 +289,17 @@ function shim(initial, key) {
   });
 }
 
+// txt 파일은 글자 그대로 보여 주기만 함 (안의 태그는 실행되지 않음)
+function textPage(text) {
+  const safe = text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<style>:root{color-scheme:light dark}body{margin:0;padding:20px;font:16px/1.6 ui-monospace,monospace}' +
+    'pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}p{opacity:.5}</style>' +
+    (text ? `<pre>\n${safe}</pre>` : '<p>빈 파일</p>');
+}
+
 function build(rec, nonce) {
+  if (rec.txt) return textPage(rec.html);
   const json = v => JSON.stringify(v).replace(/</g, '\\u003c');
   const script = `<script>(${shim})(${json(rec.store)},${json(nonce)});(${guardDoubleTap})()<\/script>`;
   const doctype = rec.html.match(/^\s*(<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i);

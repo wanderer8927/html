@@ -496,7 +496,8 @@ async function restore(f) {
   for (const id of [...tabs.keys()]) closeTab(id);
   const have = await loadAll();
   for (const src of data.files) {
-    const old = have.find(r => r.name === src.name);
+    // txt 파일은 폴더가 다르면 이름이 같아도 다른 파일
+    const old = have.find(r => r.name === src.name && !!r.txt === !!src.txt && (!src.txt || r.folder === src.folder));
     const rec = { ...src, store: src.store || {} };
     if (old) rec.id = old.id; else if (src.id !== 'gallery') delete rec.id;
     // 터미널은 열 때마다 내장 파일로 덮어쓰므로, 백업의 내용이 터미널 권한으로 실행되지 않음

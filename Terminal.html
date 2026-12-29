@@ -55,7 +55,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet" tabindex="-1"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><div id="ver">v1.18</div></dialog>
+<dialog id="dSet" tabindex="-1"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><div id="ver">v1.19</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -90,7 +90,7 @@ function fail(m){const e=new Error(m);e.sh=true;throw e;}
 function node(p,cmd){const n=get(p);if(!n)fail(cmd+": "+p+": 그런 파일이나 폴더가 없어");return n;}
 function put(p,n){const q=parentOf(p);if(!q.name||!q.dir||q.dir.t!=="d")fail(p+": 만들 수 없는 경로야");q.dir.c[q.name]=n;}
 const parentPath=p=>norm(p).split("/").slice(0,-1).join("/")||"/";
-const clone=n=>n.t==="f"?Object.assign(F(n.d),{src:n.id||n.src,o:n.o}):D(Object.fromEntries(Object.entries(n.c).map(([k,v])=>[k,clone(v)])));
+const clone=n=>n.t==="f"?Object.assign(F(n.d),{src:n.id||n.src,o:n.o,txt:n.txt}):D(Object.fromEntries(Object.entries(n.c).map(([k,v])=>[k,clone(v)])));
 const lines=s=>{if(!s)return[];const a=s.split("\n");if(a[a.length-1]==="")a.pop();return a;};
 const join=a=>a.length?a.join("\n")+"\n":"";
 
@@ -198,7 +198,7 @@ function tree(n,prefix,files){
 }
 const HELP={
 pwd:"pwd : 지금 폴더 위치",ls:"ls (dir, Get-ChildItem) [-Recurse] [-Force] [-File] [-Directory] [-Name] [-Filter *.txt] [경로] : 목록",tree:"tree [/f] [경로] : 폴더 구조 (/f 는 파일까지)",sls:"sls (Select-String) 패턴 파일 : 글자 찾기 (대소문자 무시)",findstr:"findstr [/i /n /v /s] 패턴 파일 : 글자 찾기",ni:"ni (New-Item) 이름 [-ItemType Directory] [-Value 내용] : 만들기","test-path":"Test-Path 경로 : 있는지 확인",measure:"measure [-Line -Word -Character] : 파이프로 받은 내용 세기",cd:"cd 폴더 : 이동 (.. 위로, ~ 홈)",
-mkdir:"mkdir [-p] 폴더 : 폴더 만들기",touch:"touch 파일 : 빈 파일 만들기",cat:"cat 파일 : 내용 보기",echo:"echo 글자 [> 파일] : 출력, > 는 덮어쓰기, >> 는 덧붙이기",
+mkdir:"mkdir [-p] 폴더 : 폴더 만들기",touch:"touch 파일 : 빈 파일 만들기 (내 뷰어에서는 .txt만)",cat:"cat 파일 : 내용 보기",echo:"echo 글자 [> 파일] : 출력, > 는 덮어쓰기, >> 는 덧붙이기",
 cp:"cp [-r] 원본 대상 : 복사",mv:"mv 원본 대상 : 옮기기, 이름 바꾸기",rm:"rm [-r] [-f] 대상 : 삭제 (휴지통 없음)",rmdir:"rmdir 폴더 : 빈 폴더 삭제",
 head:"head [-n 수] 파일 : 앞부분",tail:"tail [-n 수] 파일 : 뒷부분",wc:"wc [-l] [-w] [-c] 파일 : 줄, 단어, 바이트 수",
 grep:"grep [-i -n -v -c -r] 패턴 파일 : 글자 찾기",find:"find 폴더 [-name '*.txt'] [-type f|d] : 파일 찾기",
@@ -375,7 +375,7 @@ const MISSIONS=[
 ];
 // ── 내 뷰어(실제) 모드: 뷰어의 앱을 파일로, 폴더를 폴더로 ──
 function mount(tree){
-  const file=a=>Object.assign(F(a.html),{id:a.id,o:a.html});
+  const file=a=>Object.assign(F(a.html),{id:a.id,o:a.html,txt:a.txt});
   const me=D();
   const fill=(n,apps,dirs)=>{apps.forEach(a=>n.c[a.name]=file(a));(dirs||[]).forEach(d=>{const c=n.c[d.name]=D();c.id=d.id;fill(c,d.apps,d.dirs);});};
   fill(me,tree.root,tree.dirs);
@@ -385,9 +385,12 @@ function unmount(){
   const home=root.c.home,me=home&&home.c.me;
   if(!me||me.t!=="d"||Object.keys(root.c).length!==1||Object.keys(home.c).length!==1)fail("홈(~) 밖에는 만들거나 옮길 수 없어");
   const app=(name,n)=>{
-    if(!n.id&&!n.src)fail(name+": 새 파일 만들기는 아직 안 돼");
-    if(n.d!==n.o)fail(name+": 앱 내용 고치기는 아직 안 돼");
-    return n.id?{id:n.id,name}:{src:n.src,name};
+    const made=!n.id&&!n.src; // 터미널에서 새로 만든 파일은 .txt만 저장
+    if(made&&!/\.txt$/i.test(name))fail(name+": 새 파일은 .txt만 만들 수 있어");
+    if(!made&&!n.txt&&n.d!==n.o)fail(name+": 앱 내용 고치기는 아직 안 돼");
+    const out=n.id?{id:n.id,name}:{src:n.src,name};
+    if((made||n.txt)&&n.d!==n.o)out.text=n.d;
+    return out;
   };
   const walk=n=>{const apps=[],dirs=[];
     for(const [name,c] of Object.entries(n.c)){if(c.t==="f")apps.push(app(name,c));else dirs.push(Object.assign({id:c.id,name},walk(c)));}
@@ -395,7 +398,7 @@ function unmount(){
   const top=walk(me);
   return{root:top.apps,dirs:top.dirs};
 }
-const stamp=t=>{const apps=l=>l.map(a=>[a.id,a.src,a.name]).sort();const dir=d=>[d.id||"",d.name,apps(d.apps),(d.dirs||[]).map(dir).sort()];return JSON.stringify([apps(t.root),t.dirs.map(dir).sort()]);};
+const stamp=t=>{const apps=l=>l.map(a=>[a.id,a.src,a.name,a.text]).sort();const dir=d=>[d.id||"",d.name,apps(d.apps),(d.dirs||[]).map(dir).sort()];return JSON.stringify([apps(t.root),t.dirs.map(dir).sort()]);};
 /*ENDCORE*/
 const $=id=>document.getElementById(id);
 const KEY="terminalDojo.v1";

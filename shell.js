@@ -7,9 +7,10 @@ const TERM = 'TERM';
 const loadTermDirs = async () => (await req(meta('readonly').get('termdirs'))) || [];
 const saveTermDirs = list => req(meta('readwrite').put(list, 'termdirs'));
 const shellName = s => s.normalize('NFC').replace(/\//g, '∕');
+const TXT_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#eef0f6"/><path d="M19 12h18l10 10v30H19zM37 12v10h10M25 31h16M25 38h16M25 45h10" fill="none" stroke="#4a5070" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 // 겹치는 이름은 "이름 2.html"처럼
 function freeName(name, taken) {
-  const m = name.match(/^(.*?)(\.html?)?$/i);
+  const m = name.match(/^(.*?)(\.html?|\.txt)?$/i);
   let out = name;
   for (let n = 2; taken.has(out); n++) out = `${m[1]} ${n}${m[2] || ''}`;
   return out;
@@ -24,7 +25,7 @@ async function snapshot() {
     const taken = new Set();
     const name = s => { const out = freeName(shellName(s), taken); taken.add(out); return out; };
     return {
-      apps: all.filter(r => at(r.folder) === parent).map(r => ({ id: r.id, name: name(r.name), html: r.html })),
+      apps: all.filter(r => at(r.folder) === parent).map(r => ({ id: r.id, name: name(r.name), html: r.html, txt: r.txt })),
       dirs: depth > 20 ? [] : dirs.filter(d => at(d.parent) === parent).map(d => ({ id: d.id, name: name(d.name), ...level(d.id, depth + 1) }))
     };
   };
@@ -56,12 +57,20 @@ async function applyTree(want) {
   walk(want.dirs, undefined);
   const kept = items.filter(([a]) => byId.has(a.id));
   const taken = new Set([ // Terminal 밖의 앱 이름과도 겹치지 않게
-    ...all.filter(r => !shown.has(r.id)).map(r => r.name),
-    ...kept.filter(([a]) => a.name === shown.get(a.id)).map(([a]) => byId.get(a.id).name)
+    ...all.filter(r => !shown.has(r.id) && !r.txt).map(r => r.name),
+    ...kept.filter(([a]) => a.name === shown.get(a.id) && !byId.get(a.id).txt).map(([a]) => byId.get(a.id).name)
   ]);
   const notes = [];
-  const rename = name => {
-    const out = freeName(name, taken); taken.add(out);
+  // txt 파일은 같은 폴더 안에서만 이름이 겹치지 않으면 됨
+  const inDir = new Map();
+  const dirNames = d => {
+    const key = d ? d.id : '';
+    if (!inDir.has(key)) inDir.set(key, new Set(kept
+      .filter(([a, at]) => (at ? at.id : '') === key && a.name === shown.get(a.id)).map(([a]) => byId.get(a.id).name)));
+    return inDir.get(key);
+  };
+  const rename = (name, set = taken) => {
+    const out = freeName(name, set); set.add(out);
     if (out !== name) notes.push(`이름이 겹쳐서 "${out}"(으)로 저장했어`);
     return out;
   };
@@ -73,14 +82,27 @@ async function applyTree(want) {
   for (const [a, d] of kept) {
     const rec = byId.get(a.id);
     const was = JSON.stringify([rec.name, rec.folder, rec.folderName]);
-    if (a.name !== shown.get(a.id)) { rec.name = rename(a.name); renameNotes(rec); }
+    const moved = rec.txt && (rec.folder || '') !== (d ? d.id : '');
+    if (a.name !== shown.get(a.id) || (moved && dirNames(d).has(rec.name))) {
+      rec.name = rename(a.name, rec.txt ? dirNames(d) : taken); renameNotes(rec);
+    } else if (moved) dirNames(d).add(rec.name);
     place(rec, d);
-    if (JSON.stringify([rec.name, rec.folder, rec.folderName]) !== was) await save(rec);
+    const edited = rec.txt && typeof a.text === 'string' && a.text !== rec.html;
+    if (edited) rec.html = a.text;
+    if (edited || JSON.stringify([rec.name, rec.folder, rec.folderName]) !== was) await save(rec);
+    if (edited) closeTab(rec.id); // 열려 있던 옛 내용은 닫음
   }
   for (const [a, d] of items) {
+    if (!a.id && !a.src && typeof a.text === 'string' && /\.txt$/i.test(a.name)) { // 새 txt 파일
+      const rec = { name: rename(a.name, dirNames(d)), html: a.text, txt: true, source: false, icon: TXT_ICON, store: {} };
+      place(rec, d);
+      await save(rec);
+      continue;
+    }
     if (byId.has(a.id) || !byId.has(a.src)) continue;
     const src = byId.get(a.src);
-    const rec = { ...src, name: rename(a.name), store: { ...src.store }, fav: false };
+    const rec = { ...src, name: rename(a.name, src.txt ? dirNames(d) : taken), store: { ...src.store }, fav: false };
+    if (src.txt && typeof a.text === 'string') rec.html = a.text;
     delete rec.id; delete rec.trashed;
     place(rec, d);
     const id = await save(rec);
