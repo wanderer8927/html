@@ -513,10 +513,6 @@ function applyWall() {
   document.documentElement.dataset.sky = (theme === 'auto' ? autoDay : theme === 'light') ? 'day' : 'night';
   // 시간 배경에서는 버튼·아이콘 강조색도 하늘을 따라감 (다른 배경은 기본색)
   const style = document.documentElement.style, bright = document.documentElement.dataset.sky === 'day';
-  if (live) {
-    style.setProperty('--accent', bright ? `color-mix(in srgb, ${dark} 85%, #000)` : `color-mix(in srgb, ${light} 75%, #fff)`);
-    style.setProperty('--accent-ink', bright ? '#fff' : '#1d1a38');
-  } else { style.removeProperty('--accent'); style.removeProperty('--accent-ink'); }
   // 밝은 배경은 바탕을 뒤에 깔고 그 위에 구름을 흘려보냄
   const cloudy = pale && !wall.photo && !live;
   $('clouds').hidden = !cloudy;
@@ -528,6 +524,17 @@ function applyWall() {
   document.documentElement.style.setProperty('--icon-a', a);
   document.documentElement.style.setProperty('--icon-b', b);
   document.documentElement.style.setProperty('--folder', folderArt(a, b, pale));
+  // 버튼·아이콘 강조색은 배경을 따라감. 시간 배경이 아니면 수정 노트 같은 창의 바탕색도 함께 (첫 번째 보랏빛은 원래 색)
+  for (const v of ['--accent', '--accent-ink', '--bg', '--card']) style.removeProperty(v);
+  if (live || wall.photo || wall.preset) {
+    style.setProperty('--accent', bright ? `color-mix(in srgb, ${b} 85%, #000)` : `color-mix(in srgb, ${a} 75%, #fff)`);
+    style.setProperty('--accent-ink', bright ? '#fff' : '#1d1a38');
+    if (!live) {
+      const base = wall.photo ? wall.tint : tint;
+      style.setProperty('--bg', bright ? `color-mix(in srgb, ${base} 9%, #fff)` : `color-mix(in srgb, ${base} 55%, #000)`);
+      style.setProperty('--card', bright ? '#fff' : `color-mix(in srgb, ${base} 90%, #fff)`);
+    }
+  }
 }
 async function setWall(next) {
   wall = next;

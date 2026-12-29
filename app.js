@@ -125,7 +125,8 @@ async function render() {
   // 폴더 안 모든 앱 (최근 사용·즐겨찾기 정렬에 씀)
   const deep = id => [...tree.apps(id), ...tree.subs(id).flatMap(d => deep(d.id))];
   // 검색 중에는 폴더를 풀어서 앱만 보여 줌
-  const tiles = q ? all.filter(r => r.name.toLowerCase().includes(q) || r.name.toLowerCase().includes(searched())).map(appOf) : tree.apps(null).map(appOf);
+  // 검색칸은 영어 전용이라 한글 이름은 같은 자판 자리의 영문으로 바꿔 견줌
+  const tiles = q ? all.filter(r => r.name.toLowerCase().includes(q) || toEng(r.name).toLowerCase().includes(searched())).map(appOf) : tree.apps(null).map(appOf);
   if (!q) for (const d of tree.subs(null)) {
     const inside = deep(d.id);
     tiles.push({ id: d.id, items: tree.items(d.id), name: d.name, fav: inside.some(r => r.fav),
@@ -521,4 +522,18 @@ sortable($('tabs'), '.tab', {
   }
 });
 
-$('search').oninput = () => render();
+// 앱 검색은 영어 전용 (한/영을 바꿔도 같은 자리의 영문자가 들어감)
+$('search').addEventListener('keydown', e => {
+  const k = /^Key([A-Z])$/.exec(e.code);
+  if (!k || e.ctrlKey || e.metaKey || e.altKey || /^[A-Za-z]$/.test(e.key)) return;
+  e.preventDefault();
+  const el = $('search'), c = e.shiftKey ? k[1] : k[1].toLowerCase();
+  // type="search" 와 inputmode="email" 조합에서도 커서 자리에 넣음
+  el.setRangeText(c, el.selectionStart, el.selectionEnd, 'end');
+  render();
+});
+$('search').oninput = () => {
+  const el = $('search'), out = toEng(el.value);
+  if (out !== el.value) el.value = out;
+  render();
+};
