@@ -625,14 +625,28 @@ init().then(async () => { noticeViewer((await load()).length > 0); await updateA
 
 // ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
 const LOCK = '1211b78610929c31e748981c4df7adba9b068e63fd887ec1a3b1af46c2dba1c1';
+const unlock = () => {
+  $('code').value = '';
+  $('code').blur();
+  $('lock').hidden = true;
+  $('home').inert = false;
+};
+// 암호 대신: 검은 바탕을 3번 누르고 0.7초 동안 그대로 두면 열림 (4번 이상은 안 열림)
+let taps = 0, tapTimer = 0;
+$('lock').addEventListener('pointerdown', () => clearTimeout(tapTimer));
+$('lock').addEventListener('pointerup', e => {
+  if (!e.isPrimary) return;
+  clearTimeout(tapTimer);
+  taps++;
+  tapTimer = setTimeout(() => { const n = taps; taps = 0; if (n === 3) unlock(); }, 700);
+});
+$('lock').addEventListener('pointercancel', () => { taps = 0; });
 $('lock').onsubmit = async e => {
   e.preventDefault();
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('code').value));
   $('code').value = '';
   if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== LOCK) return;
-  $('code').blur();
-  $('lock').hidden = true;
-  $('home').inert = false;
+  unlock();
 };
 // 입력란을 누르지 않아도 하드웨어 키보드로 바로 입력
 // 아이패드는 커서가 없으면 키 입력을 안 줄 수 있어, 열릴 때와 돌아올 때 숨은 입력란에 커서를 둠
