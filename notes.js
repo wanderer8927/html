@@ -152,18 +152,18 @@ function drawNotes() {
   const g = group(), sum = groupId === SUM, plain = sum && !editing; // 모아보기에서는 고칠 때만 입력칸이 보임
   for (const id of ['noteText', 'noteSave']) { $(id).hidden = plain; $(id).disabled = !g && !editing; }
   $('noteSave').textContent = editing ? '수정 저장' : '저장';
-  $('noteCopy').disabled = !g && !sum;
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
-  const rows = g ? rowsFor(g)
-    : sum ? inOrder().flatMap(x => {
+  const every = sum || view() === 'list'; // 목록 화면은 고르는 칸 없이 모든 노트를 보여 줌
+  const rows = !every ? (g ? rowsFor(g) : [])
+    : inOrder().flatMap(x => {
       const list = rowsFor(x);
       if (!list.length) return [];
       const head = document.createElement('li');
       head.className = 'head'; head.textContent = x.name;
       return [head, ...list];
-    }) : [];
+    });
   $('noteList').replaceChildren(...rows);
   drawSync();
 }
@@ -180,6 +180,8 @@ function endEdit() {
 const findItem = id => groups.flatMap(g => g.items).find(i => i.id === id);
 function editItem(it) {
   if (editing?.id === it.id) { editing = null; return endEdit(); } // 다시 누르면 취소
+  // 목록에서 고치면 쓰기 화면의 노트를 그 항목의 노트로 맞춤
+  if (view() === 'list') groupId = groups.find(g => g.items.includes(it)).id;
   editing = { id: it.id, text: it.text, groupId };
   if (view() !== 'write') { backTo = view(); setView('write'); } else drawNotes();
   const field = $('noteText');
@@ -243,7 +245,7 @@ $('noteDelApp').onclick = async () => {
   groups = groups.filter(x => x !== g); groupId = ALL; saveNotes(); drawNotes();
 };
 $('noteCopy').onclick = async () => {
-  const text = (groupId === SUM ? inOrder() : [group()]).map(g => {
+  const text = inOrder().map(g => {
     const open = g.items.filter(i => !i.done);
     return open.length ? `[${g.name}] 고칠 점\n` + open.map((i, n) => `${n + 1}. ${i.text}`).join('\n') : '';
   }).filter(Boolean).join('\n\n');
