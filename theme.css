@@ -142,7 +142,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 .livedir .livedir{margin:0}
 
 /* 메뉴: 검색창 옆 + 버튼, 누르면 아래로 목록 */
-.tools{position:relative;z-index:3;align-items:flex-start;gap:12px}
+.tools{position:relative;z-index:3;align-items:flex-start;gap:10px}
 #dock{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:0;width:40px;height:40px;padding:0;text-shadow:none}
 #dock button{display:flex;align-items:center;flex:none;padding:0;background:none;color:var(--ink);border-radius:0}
 #dock b{display:flex;align-items:center;justify-content:center}
