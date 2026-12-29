@@ -2,7 +2,7 @@
 // ── Claude에게 요청 ── 노트 저장소에 requests/ 파일을 올리고 release를 만들면 Claude 예약 작업이 시작됨
 // 답은 같은 저장소의 replies.md에서 읽음. 오프라인이면 적어 두었다가 연결되면 보냄
 let box = { msgs: [], replies: '', releasedAt: 0 }; // msgs: { id, kind: 'chat'|'notes', text, at, up, sentAt }
-let flushing = false, flushTimer = 0, askError = '', picked = null, drawn = '';
+let flushing = false, flushTimer = 0, askError = '', picked = null, drawn = '', pickNote = '';
 const saveBox = () => req(meta('readwrite').put(box, 'claude'));
 const stamp = () => new Date().toISOString().replace(/\D/g, '');
 
@@ -12,17 +12,36 @@ async function claudeLoad() {
 }
 
 const lineOf = (g, i) => `- [${g.name}] ${i.text.replace(/\n/g, '\n  ')}`;
-// 아직 안 보낸 노트 요청은 완료한 항목을 빼고, 고친 항목은 지금 내용으로
-function textOf(m) {
-  if (m.sentAt || !m.items) return m.text;
-  return inOrder().flatMap(g => g.items.filter(i => m.items.includes(i.id) && !i.done).map(i => lineOf(g, i))).join('\n');
+const chunks = text => text.split(/\n(?=- \[)/);
+const isOff = (m, id) => !!m.off?.includes(id);
+// 아직 안 보낸 노트 요청에 담길 항목: 완료하거나 취소한 것은 빼고, 고친 항목은 지금 내용으로
+const unsent = m => inOrder().flatMap(g => g.items.filter(i => m.items.includes(i.id) && !i.done && !isOff(m, i.id)).map(i => [i.id, lineOf(g, i)]));
+const textOf = m => m.sentAt || !m.items ? m.text : unsent(m).map(p => p[1]).join('\n');
+// 보낸 요청에서 취소한 항목의 줄을 뺀 나머지
+function restOf(m) {
+  const now = new Map(groups.flatMap(g => g.items.map(i => [i.id, lineOf(g, i)])));
+  const gone = new Set((m.off || []).map(id => m.lines?.[id] ?? now.get(id)));
+  return chunks(m.text).filter(c => !gone.has(c)).join('\n');
+}
+function cancelled(m) {
+  if (!m.off) return false;
+  const ids = m.lines ? Object.keys(m.lines) : m.items;
+  return ids ? ids.every(id => isOff(m, id)) : !restOf(m);
+}
+const holds = (m, g, i) => !isOff(m, i.id) && (m.items ? m.items.includes(i.id) : chunks(m.text).includes(lineOf(g, i))); // items 가 없는 것은 v2.06 까지 보낸 요청
+// 예약·기다림 취소. 이미 보낸 요청은 저장소의 요청 파일에서 그 항목을 지움
+async function cancelAsk(g, i) {
+  const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id) && holds(m, g, i));
+  for (const m of open) { m.off = [...(m.off || []), i.id]; m.dirty = true; }
+  pickNote = open.some(m => m.sentAt) ? '기다림을 취소했습니다. 이미 시작된 작업은 멈추지 않을 수 있어요.' : '예약을 취소했습니다.';
+  drawAsk();
+  await saveBox();
+  drawClaude(); flush();
 }
 // 예약했거나 요청 중(답이 아직 없음)인 노트 항목을 색으로 표시. 목록은 다시 그리지 않고 색만 바꿈
 function markAsked() {
   const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id));
-  const ids = new Set(open.flatMap(m => m.items || []));
-  const lines = new Set(open.filter(m => !m.items).flatMap(m => m.text.split(/\n(?=- \[)/))); // v2.06 까지 보낸 요청
-  const asked = new Set(groups.flatMap(g => g.items.filter(i => ids.has(i.id) || lines.has(lineOf(g, i))).map(i => i.id)));
+  const asked = new Set(groups.flatMap(g => g.items.filter(i => open.some(m => holds(m, g, i))).map(i => i.id)));
   for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) row.classList.toggle('asked', asked.has(row.dataset.id));
 }
 
@@ -33,6 +52,7 @@ function answerFor(id) {
     .map(s => s.slice(s.indexOf('\n') + 1).trim()).filter(Boolean).join('\n\n');
 }
 const stateOf = m => answerFor(m.id) ? '답 도착'
+  : m.sentAt && cancelled(m) ? '취소함' + (m.dirty ? ' · 연결되면 반영' : '')
   : m.sentAt ? '보냄 · 답을 기다리는 중 (몇 분 걸릴 수 있음)'
   : !navigator.onLine ? '대기 중: 인터넷에 연결되면 보냅니다'
   : askError ? '보내지 못했습니다. ' + askError
@@ -49,41 +69,56 @@ const requestFile = m => `# 요청\n\n종류: ${m.kind === 'notes' ? '체크한 
 
 async function flush() {
   clearTimeout(flushTimer);
-  const todo = box.msgs.filter(m => !m.sentAt);
-  if (!sync || flushing || !todo.length || !navigator.onLine) return drawClaude();
-  // 연달아 보내면 작업이 겹치므로 1분 간격으로 모아서 신호를 보냄
-  const wait = 60000 - (Date.now() - box.releasedAt);
-  if (wait > 0) { flushTimer = setTimeout(flush, wait); return drawClaude(); }
-  // 방금 완료한 항목은 '되돌리기'가 사라진 뒤에 빼고 보냄
-  if (todo.some(m => m.items && undone.some(q => m.items.includes(q.item.id)))) { flushTimer = setTimeout(flush, 1000); return drawClaude(); }
+  let todo = box.msgs.filter(m => !m.sentAt);
+  const edits = box.msgs.filter(m => m.sentAt && m.dirty); // 보낸 뒤에 항목을 취소한 요청
+  if (!sync || flushing || !(todo.length + edits.length) || !navigator.onLine) return drawClaude();
+  if (todo.length) {
+    // 연달아 보내면 작업이 겹치므로 1분 간격으로 모아서 신호를 보냄
+    let wait = 60000 - (Date.now() - box.releasedAt);
+    // 방금 완료한 항목은 '되돌리기'가 사라진 뒤에 빼고 보냄
+    if (wait <= 0 && todo.some(m => m.items && undone.some(q => m.items.includes(q.item.id)))) wait = 1000;
+    if (wait > 0) {
+      flushTimer = setTimeout(flush, wait); todo = [];
+      if (!edits.length) return drawClaude();
+    }
+  }
   const c = sync;
   flushing = true; askError = ''; drawClaude();
   try {
     await requirePrivate(c);
-    const sent = [], dropped = [];
-    for (const m of todo) {
+    // 요청 파일을 올리거나 고치고, 남은 항목이 없으면 지움
+    const put = async (m, text, write) => {
       const path = `/contents/requests/${m.id}.md`;
       const old = await github(c, path, { may404: true });
       const sha = old.ok ? (await old.json()).sha : undefined;
-      const text = textOf(m);
-      if (!text) { // 모두 완료한 요청은 보내지 않음 (올리다 만 파일이 있으면 지움)
+      if (!text) {
         if (sha) await github(c, path, { method: 'DELETE', body: JSON.stringify({ message: '요청 취소', sha }) });
-        dropped.push(m);
-        continue;
-      }
-      if (!sha || m.items) await github(c, path, { method: 'PUT', body: JSON.stringify({ message: '요청 올림', content: base64(requestFile({ ...m, text })), sha }) });
-      sent.push([m, text]);
+      } else if (write(sha)) await github(c, path, { method: 'PUT', body: JSON.stringify({ message: '요청 올림', content: base64(requestFile({ ...m, text })), sha }) });
+    };
+    for (const m of edits) {
+      m.dirty = false;
+      try { await put(m, cancelled(m) ? '' : restOf(m), sha => sha); } catch (err) { m.dirty = true; throw err; }
+    }
+    const sent = [], dropped = [];
+    for (const m of todo) {
+      m.dirty = false;
+      const lines = m.items && unsent(m), text = textOf(m);
+      await put(m, text, sha => !sha || m.items);
+      if (text) sent.push([m, text, lines]); else dropped.push(m); // 모두 완료·취소한 요청은 보내지 않음
     }
     if (sent.length) {
       await github(c, '/releases', { method: 'POST', body: JSON.stringify({ tag_name: 'run-' + stamp(), name: '뷰어 요청' }) });
       box.releasedAt = Date.now();
-      for (const [m, text] of sent) { m.text = text; m.sentAt = box.releasedAt; }
+      for (const [m, text, lines] of sent) {
+        m.text = text; m.sentAt = box.releasedAt;
+        if (lines) m.lines = Object.fromEntries(lines);
+      }
     }
     box.msgs = box.msgs.filter(m => !dropped.includes(m));
     await saveBox();
-  } catch (err) { askError = err.message; }
+  } catch (err) { askError = err.message; await saveBox(); }
   flushing = false; drawClaude();
-  if (!askError && box.msgs.some(m => !m.sentAt)) flush();
+  if (!askError && box.msgs.some(m => !m.sentAt || m.dirty)) flush();
 }
 
 async function fetchReplies() {
@@ -132,7 +167,7 @@ function drawClaude() {
     if (dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(mine(m), bubble('state', answer ? clock(m.at) : clock(m.at) + ' · ' + stateOf(m)));
     if (answer) out.push(bubble('reply', answer));
-    else if (m.sentAt) {
+    else if (m.sentAt && !cancelled(m)) {
       const dots = bubble('reply typing', '');
       dots.innerHTML = '<i></i><i></i><i></i>';
       dots.setAttribute('aria-label', '답을 기다리는 중');
@@ -207,6 +242,7 @@ const openItems = () => inOrder().flatMap(g => g.items.filter(i => !i.done).map(
 function showPick(on) {
   if (on) showReply(false);
   picked = on ? new Set() : null;
+  pickNote = '';
   $('pickBox').hidden = !on;
   $('noteList').hidden = on;
   if (on) {
@@ -217,11 +253,14 @@ function showPick(on) {
       check.type = 'checkbox';
       check.onchange = () => {
         if (check.checked) picked.add(i.id); else picked.delete(i.id);
+        pickNote = '';
         row.classList.toggle('picked', check.checked);
         drawAsk();
       };
-      // 입력 중이면 초점을 옮기지 않고 고르기만 함 (label 은 누르면 체크 상자로 초점이 감)
       row.onclick = e => {
+        // 예약·기다리는 중(빛 테두리)인 항목을 누르면 취소
+        if (row.classList.contains('asked') && !check.checked) { e.preventDefault(); return cancelAsk(g, i); }
+        // 입력 중이면 초점을 옮기지 않고 고르기만 함 (label 은 누르면 체크 상자로 초점이 감)
         if (document.activeElement !== $('noteText')) return;
         e.preventDefault(); check.checked = !check.checked; check.onchange();
       };
@@ -242,7 +281,7 @@ function drawAsk() {
   $('noteAsk').textContent = picked ? `보내기 (${picked.size})` : 'Claude에게 요청';
   const last = [...box.msgs].reverse().find(m => m.kind === 'notes' && textOf(m));
   $('askState').hidden = !sync || (!picked && !last);
-  $('askState').textContent = picked ? '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
+  $('askState').textContent = picked ? pickNote || '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
 }
 $('noteAsk').onclick = async () => {
   if (!picked) {
@@ -258,7 +297,7 @@ $('noteAsk').onclick = async () => {
 $('pickCancel').onclick = () => showPick(false);
 
 // 연결되면 보내고, 답을 기다리는 동안에는 1분마다 확인 (Claude 사용량은 들지 않음)
-const waiting = () => box.msgs.some(m => m.sentAt && !answerFor(m.id));
+const waiting = () => box.msgs.some(m => m.sentAt && !answerFor(m.id) && !cancelled(m));
 const wake = () => { if (!document.hidden) { flush(); if (waiting()) fetchReplies(); } };
 addEventListener('online', () => setTimeout(wake, 1000));
 addEventListener('offline', () => drawClaude());
