@@ -233,14 +233,15 @@ for (const list of ['noteList', 'pickBox']) {
     else $('noteText').blur();
   });
 }
-// Alt(Option)·Command·Ctrl + Enter 로 저장. (겸용 키보드의 alt 키는 아이패드에서 Command) 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
-for (const [field, button] of [['noteText', 'noteSave']]) {
-  $(field).addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !(e.altKey || e.metaKey || e.ctrlKey) || e.repeat) return;
-    e.preventDefault();
-    setTimeout(() => $(button).click());
-  });
-}
+// Alt(Option)·Command·Ctrl + Enter 로 저장, Shift + Enter 로 요청. (겸용 키보드의 alt 키는 아이패드에서 Command)
+// 한글 조합이 끝난 뒤에 누르도록 한 박자 늦춤
+$('noteText').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const save = e.altKey || e.metaKey || e.ctrlKey;
+  if (!save && (!e.shiftKey || $('noteNow').hidden)) return; // 요청 버튼이 없으면 Shift + Enter 는 줄바꿈
+  e.preventDefault();
+  if (!e.repeat) setTimeout(() => $(save ? 'noteSave' : 'noteNow').click());
+});
 
 $('note').onclick = () => { if ($('panel').hidden) openNotes(current); else $('panel').hidden = true; };
 $('homeNotes').onclick = () => openNotes(null);
