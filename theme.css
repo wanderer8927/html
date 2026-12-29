@@ -196,7 +196,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 .welcome span{font-size:14px;color:var(--soft);max-width:280px}
 #composer{display:flex;align-items:flex-end;gap:8px;flex:none;padding:6px;border-radius:28px;background:var(--card);border:1px solid var(--edge);box-shadow:0 12px 32px #140f3838}
 #composer:focus-within{border-color:var(--accent)}
-#claudeText{flex:1;min-width:0;resize:none;border:0;background:none;outline:0;padding:9px 14px;line-height:1.5;max-height:160px;color:var(--ink)}
+#claudeText{flex:1;min-width:0;resize:none;border:0;background:none;outline:0;padding:9px 14px;line-height:24px;max-height:160px;color:var(--ink)}
 #claudeSend{flex:none;width:42px;height:42px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
 #claudeSend:disabled{opacity:.35}
 @media(prefers-reduced-motion:reduce){.typing i{animation:none}}
