@@ -4,7 +4,6 @@ let groups = []; // { id, name, fileId, items: [{ id, text, done, at }] }
 let groupId = null;
 const ALL = 'all', SUM = 'sum'; // 공통 수정사항 / 모든 노트를 보는 '전체'(저장되는 노트가 아님)
 const COMMON = '공통';
-let openedAt = new Map(); // 앱 id → 마지막으로 연 때 (드롭다운 순서)
 const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
@@ -40,9 +39,6 @@ async function openNotes(fileId) {
   // 앱에 속하지 않는 공통 수정사항
   if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: COMMON, fileId: null, items: [] });
   const recs = await load();
-  openedAt = new Map(recs.map(r => [r.id, r.opened || 0]));
-  openedAt.set('claude', Number(localStorage.getItem('claudeOpened')) || 0);
-  openedAt.set('notes', Date.now()); // 지금 쓰고 있는 화면
   const all = recs.filter(r => !r.terminal || r.id === fileId);
   // 파일은 없지만 뷰어의 Claude 화면과 수정 노트도 노트를 남길 수 있게
   all.push({ id: 'claude', name: 'Claude' }, { id: 'notes', name: '수정 노트' });
@@ -64,6 +60,13 @@ async function openNotes(fileId) {
 
 const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
 const shownItems = g => g.items;
+// 화면에 보이는 순서: 지금 있는 앱 → 공통 → 가장 최근에 항목을 추가한 앱
+function screenOrder() {
+  const here = !$('view').hidden && $('home').hidden ? current : null; // 홈에 있으면 '지금 있는 앱'은 없음
+  const added = g => Math.max(g.added || 0, ...g.items.map(i => i.at || 0));
+  const rank = g => here && g.fileId === here ? 2 : g.id === ALL ? 1 : 0;
+  return inOrder().sort((a, b) => rank(b) - rank(a) || added(b) - added(a));
+}
 
 function itemRow(g, it) {
   const li = document.createElement('li');
@@ -155,10 +158,11 @@ function rowsFor(g) {
 function drawNotes() {
   const count = list => list.filter(i => !i.done).length;
   const option = (name, id, n) => new Option(name + (n ? ` (${n})` : ''), id, false, id === groupId);
-  // 드롭다운: 전체 → 공통 → 최근에 연 앱
-  const recent = g => g.id === ALL ? Infinity : openedAt.get(g.fileId) || 0;
-  const options = inOrder().sort((a, b) => recent(b) - recent(a)).map(g => option(g.name, g.id, count(g.items)));
-  options.unshift(option('전체', SUM, count(groups.flatMap(g => g.items))));
+  // 드롭다운: 지금 있는 앱 → 전체(모아보기) → 공통 → 최근에 항목을 추가한 앱
+  const ordered = screenOrder();
+  const options = ordered.map(g => option(g.name, g.id, count(g.items)));
+  const here = !$('view').hidden && $('home').hidden && ordered[0]?.fileId === current;
+  options.splice(here ? 1 : 0, 0, option('전체', SUM, count(groups.flatMap(g => g.items))));
   $('noteApp').replaceChildren(...options);
   if (editing && (editing.groupId !== groupId || !findItem(editing.id))) editing = null;
   const g = group(), sum = groupId === SUM, plain = sum && !editing; // 모아보기에서는 고칠 때만 입력칸이 보임
@@ -169,7 +173,7 @@ function drawNotes() {
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
   const every = sum || view() === 'list'; // 목록 화면은 고르는 칸 없이 모든 노트를 보여 줌
   const rows = !every ? (g ? rowsFor(g) : [])
-    : inOrder().flatMap(x => {
+    : screenOrder().flatMap(x => {
       const list = rowsFor(x);
       if (!list.length) return [];
       const head = document.createElement('li');
@@ -231,7 +235,9 @@ $('noteSave').onclick = () => {
     editing = null;
     saveNotes(); return endEdit();
   }
-  group().items.unshift({ id: uid(), text, done: false, at: Date.now() });
+  const g = group();
+  g.added = Date.now(); // 완료해 지워도 순서가 남게
+  g.items.unshift({ id: uid(), text, done: false, at: g.added });
   delete drafts[groupId];
   saveNotes(); drawNotes();
 };
