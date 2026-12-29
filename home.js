@@ -29,7 +29,7 @@ function ask(text, { input, cancel = true, ok = '확인', warn = false } = {}) {
 }
 const say = text => ask(text, { cancel: false });
 // 팝업 바깥 여백을 누르면 닫힘
-for (const box of document.querySelectorAll('dialog')) {
+for (const box of document.querySelectorAll('dialog:not(#editBox)')) {
   let outside = false;
   const isOut = e => e.target === box;
   box.addEventListener('pointerdown', e => { outside = isOut(e); });
@@ -127,7 +127,7 @@ function menu(rec) {
   const main = () => page(label(rec), [
     [rec.fav ? '즐겨찾기 해제' : '즐겨찾기', () => { rec.fav = !rec.fav; return done(); }],
     ['설정', settings, true],
-    ...(rec.folder || rec.term ? [['폴더에서 빼기', () => leaveFolder(rec.id)]] : []),
+    ...(rec.folder || rec.term ? [['폴더에서 빼기', () => leaveFolder('a' + rec.id)]] : []),
     ['삭제', () => removeApp(rec), false, 'row-btn del']
   ]);
   main();
@@ -157,13 +157,52 @@ async function removeApp(rec) {
   };
 }
 
-// ── 폴더: 같은 folder 값을 가진 앱 묶음 (2개 이상일 때 폴더로 보임) ──
+// ── 폴더 (폴더 안 폴더 가능) ──
+// 폴더 목록은 dirs(홈) / termdirs(Terminal 안)에 { id, name, parent, order, auto } 로 저장.
+// 앱은 rec.folder 로 소속을 가리킴. auto(끌어서 만든 폴더)는 비면 숨김
 const byOrder = (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || a.name.localeCompare(b.name, 'ko');
-let openFolderId = null;
+let opened = null; // 열린 창: { term, id } (id 가 null 이면 Terminal 맨 위)
 
-function folderIcon(members) {
+const dirsOf = term => term ? loadTermDirs() : loadDirs();
+const saveDirsOf = (term, list) => term ? saveTermDirs(list) : saveDirs(list);
+
+function folderTree(all, dirs, term) {
+  const ids = new Set(dirs.map(d => d.id));
+  const at = id => id && ids.has(id) ? id : null;
+  const apps = parent => all.filter(r => !r.terminal && !!r.term === term && at(r.folder) === parent);
+  const subs = (parent, seen = new Set()) => dirs.filter(d => at(d.parent) === parent && !seen.has(d.id)
+    && (!d.auto || apps(d.id).length || subs(d.id, new Set([...seen, d.id])).length));
+  const items = parent => [...subs(parent).map(dir => ({ dir, name: dir.name, order: dir.order })),
+    ...apps(parent).map(rec => ({ rec, name: rec.name, order: rec.order }))].sort(byOrder);
+  return { apps, subs, items };
+}
+
+// 목록에 없는 폴더(예전 방식)를 등록. 홈에서 앱 하나뿐이던 것은 원래처럼 앱으로 둠
+async function migrateFolders() {
+  const all = await load();
+  for (const term of [false, true]) {
+    const dirs = await dirsOf(term);
+    const groups = new Map();
+    for (const r of all) if (r.folder && !!r.term === term && !dirs.some(d => d.id === r.folder)) {
+      groups.set(r.folder, [...(groups.get(r.folder) || []), r]);
+    }
+    if (!groups.size) continue;
+    for (const [id, list] of groups) {
+      if (list.length > 1 || term) {
+        dirs.push({ id, name: list[0].folderName || '폴더', auto: !term, order: Math.floor(Math.min(...list.map(r => r.order ?? 1e9))) });
+      } else {
+        delete list[0].folder; delete list[0].folderName;
+        await save(list[0]);
+      }
+    }
+    await saveDirsOf(term, dirs);
+  }
+}
+
+// 폴더 아이콘: 안의 하위 폴더와 앱을 작게 보여 줌
+function folderIcon(items) {
   const box = el('span', 'ico folder');
-  box.append(...members.slice(0, 6).map(iconEl));
+  box.append(...items.slice(0, 6).map(i => i.rec ? iconEl(i.rec) : el('span', 'ico folder')));
   return box;
 }
 
@@ -177,125 +216,172 @@ function appTile(rec, extra) {
   li.append(open);
   return li;
 }
-
-// 열린 폴더: 보통 폴더 id, 'TERM', 또는 'TERM/하위폴더 id'
-const inTerm = () => !!openFolderId && openFolderId.startsWith(TERM);
-async function drawFolder() {
-  if (!openFolderId) return;
-  const all = (await load()).filter(r => !r.terminal).sort(byOrder);
-  const sub = inTerm() ? openFolderId.split('/')[1] : null;
-  let members, name, tiles = [];
-  if (inTerm()) {
-    const dirs = new Map((await loadTermDirs()).map(d => [d.id, d.name]));
-    for (const r of all) if (r.term && r.folder) dirs.set(r.folder, r.folderName || dirs.get(r.folder) || '폴더');
-    if (sub && !dirs.has(sub)) return openFolder(TERM);
-    members = all.filter(r => r.term && (sub ? r.folder === sub : !r.folder));
-    name = sub ? 'Terminal / ' + dirs.get(sub) : 'Terminal';
-    if (sub) tiles.push(dirTile('‹ Terminal', [], TERM));
-    else for (const [id, dirName] of dirs) tiles.push(dirTile(dirName, all.filter(r => r.term && r.folder === id), TERM + '/' + id));
-  } else {
-    members = all.filter(r => r.folder === openFolderId && !r.term);
-    const dir = (await loadDirs()).find(d => d.id === openFolderId);
-    if (members.length < 2 && !dir) return closeFolder();
-    name = members[0]?.folderName || dir?.name || '폴더';
-  }
-  $('folderName').value = name;
-  $('folderName').readOnly = inTerm(); // 터미널 폴더 이름은 터미널에서 바꿈
-  $('folderDelete').hidden = inTerm() || members.length > 0;
-  $('folderList').replaceChildren(...tiles, ...members.map(r => appTile(r, closeFolder)));
-}
-function dirTile(name, members, target) {
+function dirTile(key, name, items, action) {
   const li = el('li');
+  li.dataset.key = key;
   const open = el('button', 'open');
-  open.append(folderIcon(members), el('span', 'name', name));
-  open.onclick = () => { openFolderId = target; drawFolder(); };
+  open.append(folderIcon(items), el('span', 'name', name));
+  open.onclick = action;
   li.append(open);
   return li;
 }
-async function openFolder(id) {
-  openFolderId = id;
+
+async function drawFolder() {
+  if (!opened) return;
+  const { term, id } = opened;
+  const all = (await load()).filter(r => !r.terminal);
+  const dirs = await dirsOf(term);
+  const tree = folderTree(all, dirs, term);
+  const dir = dirs.find(d => d.id === id);
+  if (id && !dir) return term ? openFolder(TERM) : closeFolder();
+  const parent = dirs.find(d => d.id === dir?.parent);
+  const path = [];
+  for (let d = dir; d && path.length < 20; d = dirs.find(x => x.id === d.parent)) path.unshift(d.name);
+  const tiles = tree.items(id).map(i => i.rec ? appTile(i.rec, closeFolder)
+    : dirTile('f' + i.dir.id, i.dir.name, tree.items(i.dir.id), () => { opened = { term, id: i.dir.id }; drawFolder(); }));
+  if (dir && (parent || term)) {
+    tiles.unshift(dirTile('back', '‹ ' + (parent?.name || 'Terminal'), [], () => { opened = { term, id: parent?.id ?? null }; drawFolder(); }));
+  }
+  $('folderName').value = !dir ? 'Terminal' : term ? ['Terminal', ...path].join(' / ') : path.join(' / ');
+  $('folderName').readOnly = !dir;
+  $('folderDelete').hidden = !dir || tree.items(id).length > 0;
+  $('folderList').replaceChildren(...tiles);
+}
+async function openFolder(key) {
+  const term = key === TERM || (await loadTermDirs()).some(d => d.id === key);
+  opened = { term, id: key === TERM ? null : key };
   await drawFolder();
-  if (!openFolderId) return;
+  if (!opened) return;
   $('folder').hidden = false;
   $('folderPanel').animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }],
     { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
-function closeFolder() { openFolderId = null; $('folder').hidden = true; }
+function closeFolder() { opened = null; $('folder').hidden = true; }
 
-// 홈에 놓인 순서대로 번호를 다시 매김 (폴더 안 순서는 소수점으로 유지)
+// 홈에 놓인 순서대로 번호를 다시 매김
 async function saveHomeOrder(keys) {
-  const all = await load();
   const dirs = await loadDirs();
   for (const d of dirs) { const i = keys.indexOf('f' + d.id); if (i >= 0) d.order = i; }
-  if (keys.includes('f' + TERM)) await req(meta('readwrite').put(keys.indexOf('f' + TERM), 'termorder'));
   await saveDirs(dirs);
-  for (const rec of all) {
-    let i = keys.indexOf('a' + rec.id), part = 0;
-    if (i < 0 && rec.folder) {
-      i = keys.indexOf('f' + rec.folder);
-      part = all.filter(r => r.folder === rec.folder).sort(byOrder).indexOf(rec) / 1000;
-    }
-    if (i >= 0) { rec.order = i + part; await save(rec); }
+  if (keys.includes('f' + TERM)) await req(meta('readwrite').put(keys.indexOf('f' + TERM), 'termorder'));
+  for (const rec of await load()) {
+    const i = keys.indexOf('a' + rec.id);
+    if (i >= 0) { rec.order = i; await save(rec); }
   }
 }
 
-async function addToFolder(dragKey, targetKey) {
+// 끌어서 만든 폴더가 비면 목록에서 지움
+async function pruneFolder(term, id) {
   const all = await load();
-  const rec = all.find(r => 'a' + r.id === dragKey);
-  if (!rec) return;
-  if (targetKey === 'f' + TERM) { // Terminal 폴더로 넣기
-    if (rec.terminal) return; // 터미널 자신은 홈에 둠
-    rec.term = true; delete rec.folder; delete rec.folderName;
-    return save(rec);
+  let dirs = await dirsOf(term);
+  for (let d = dirs.find(x => x.id === id); d?.auto; d = dirs.find(x => x.id === d.parent)) {
+    if (all.some(r => !!r.term === term && r.folder === d.id) || dirs.some(x => x.parent === d.id)) break;
+    dirs = dirs.filter(x => x !== d);
   }
-  let members = all.filter(r => 'f' + r.folder === targetKey).sort(byOrder);
-  const dir = (await loadDirs()).find(d => 'f' + d.id === targetKey);
-  if (!members.length && dir) {
-    rec.folder = dir.id; rec.folderName = dir.name;
-    return save(rec);
-  }
-  if (!members.length) {
-    const first = all.find(r => 'a' + r.id === targetKey);
-    if (!first) return;
-    const name = (await ask('폴더 이름', { input: '폴더' }) || '').trim() || '폴더';
-    first.folder = uid(); first.folderName = name;
-    await save(first);
-    members = [first];
-  }
-  rec.folder = members[0].folder;
-  rec.folderName = members[0].folderName;
-  rec.order = (members.at(-1).order ?? 0) + .001;
-  await save(rec);
+  await saveDirsOf(term, dirs);
 }
 
-async function leaveFolder(id) {
+// 앱이나 폴더를 (홈 또는 Terminal의) parent 폴더로 옮김. parent 가 null 이면 맨 위
+async function moveTo(key, term, parent, order) {
   const all = await load();
-  const rec = all.find(r => r.id === id);
-  if (rec?.term) { // 하위 폴더 → Terminal → 홈 순으로 한 단계씩 나옴
-    if (rec.folder) { delete rec.folder; delete rec.folderName; }
-    else delete rec.term;
+  const dirs = await dirsOf(term);
+  const end = () => Math.max(-1, ...folderTree(all, dirs, term).items(parent).map(i => i.order ?? 0).filter(n => n < 1e9)) + 1;
+  if (key[0] === 'a') {
+    const rec = all.find(r => 'a' + r.id === key);
+    if (!rec || (rec.terminal && (term || parent))) return; // 터미널 자신은 홈에 둠
+    const from = { term: !!rec.term, id: rec.folder };
+    rec.order = order ?? end();
+    if (term) rec.term = true; else delete rec.term;
+    if (parent) { rec.folder = parent; rec.folderName = dirs.find(d => d.id === parent)?.name; }
+    else { delete rec.folder; delete rec.folderName; }
     await save(rec);
-    await render();
-    return drawFolder();
+    if (from.id && from.id !== parent) await pruneFolder(from.term, from.id);
+    return;
   }
-  if (!rec?.folder) return;
-  rec.order = Math.floor(all.filter(r => r.folder === rec.folder).sort(byOrder).at(-1).order ?? all.length) + .5;
-  delete rec.folder; delete rec.folderName;
-  await save(rec);
+  const id = key.slice(1);
+  const fromTerm = (await loadTermDirs()).some(d => d.id === id);
+  let source = await dirsOf(fromTerm);
+  const dir = source.find(d => d.id === id);
+  if (!dir) return;
+  const inside = new Set([id]); // 옮기는 폴더와 그 하위 폴더
+  for (let n = 0; n !== inside.size;) { n = inside.size; for (const d of source) if (inside.has(d.parent)) inside.add(d.id); }
+  if (inside.has(parent)) return; // 자기 안으로는 못 옮김
+  const from = dir.parent;
+  dir.order = order ?? end();
+  if (parent) dir.parent = parent; else delete dir.parent;
+  if (fromTerm === term) await saveDirsOf(term, source);
+  else {
+    await saveDirsOf(fromTerm, source.filter(d => !inside.has(d.id)));
+    await saveDirsOf(term, [...await dirsOf(term), ...source.filter(d => inside.has(d.id))]);
+    for (const rec of all) if (!!rec.term === fromTerm && inside.has(rec.folder)) {
+      if (term) rec.term = true; else delete rec.term;
+      await save(rec);
+    }
+  }
+  if (from && from !== parent) await pruneFolder(fromTerm, from);
+}
+
+// 끌어서 다른 아이콘 위에 놓음: 폴더면 넣고, 앱이면 둘을 묶어 새 폴더
+async function addToFolder(dragKey, targetKey) {
+  const here = opened || { term: false, id: null };
+  if (targetKey === 'back') {
+    const dirs = await dirsOf(here.term);
+    return moveTo(dragKey, here.term, dirs.find(d => d.id === here.id)?.parent ?? null);
+  }
+  if (targetKey === 'f' + TERM) return moveTo(dragKey, true, null);
+  if (targetKey[0] === 'f') {
+    const id = targetKey.slice(1);
+    return moveTo(dragKey, (await loadTermDirs()).some(d => d.id === id), id);
+  }
+  const target = (await load()).find(r => 'a' + r.id === targetKey);
+  if (!target || target.terminal || dragKey[0] !== 'a') return;
+  const name = (await ask('폴더 이름', { input: '폴더' }) || '').trim();
+  if (!name) return;
+  const term = !!target.term;
+  const id = uid();
+  await saveDirsOf(term, [...await dirsOf(term), { id, name, parent: target.folder, auto: true, order: target.order }]);
+  await moveTo(targetKey, term, id, 0);
+  await moveTo(dragKey, term, id, 1);
+}
+
+// 한 단계 밖으로
+async function leaveFolder(key) {
+  const rec = (await load()).find(r => 'a' + r.id === key);
+  const term = rec ? !!rec.term : (await loadTermDirs()).some(d => 'f' + d.id === key);
+  const dirs = await dirsOf(term);
+  const holder = dirs.find(d => d.id === (rec ? rec.folder : dirs.find(x => 'f' + x.id === key)?.parent));
+  if (holder) await moveTo(key, term, holder.parent ?? null, holder.order === undefined ? undefined : holder.order + .5);
+  else if (term) await moveTo(key, false, null);
   await render();
   await drawFolder();
 }
 
 $('folderName').onchange = async () => {
-  if (inTerm()) return;
-  const name = $('folderName').value.trim() || '폴더';
-  for (const rec of await load()) if (rec.folder === openFolderId) { rec.folderName = name; await save(rec); }
-  await saveDirs((await loadDirs()).map(d => d.id === openFolderId ? { ...d, name } : d));
+  if (!opened?.id) return;
+  const { term, id } = opened;
+  // 경로 끝의 이름만 새 이름으로
+  const name = $('folderName').value.split(' / ').pop().trim() || '폴더';
+  await saveDirsOf(term, (await dirsOf(term)).map(d => d.id === id ? { ...d, name } : d));
+  for (const rec of await load()) if (rec.folder === id) { rec.folderName = name; await save(rec); }
   await render();
+  await drawFolder();
+};
+$('folderNew').onclick = async () => {
+  const { term, id } = opened;
+  const name = (await ask('새 폴더 이름', { input: '' }) || '').trim();
+  if (!name) return;
+  const dirs = await dirsOf(term);
+  const order = folderTree(await load(), dirs, term).items(id).length;
+  await saveDirsOf(term, [...dirs, { id: uid(), name, parent: id ?? undefined, order }]);
+  await render();
+  await drawFolder();
 };
 $('folderDelete').onclick = async () => {
-  await saveDirs((await loadDirs()).filter(d => d.id !== openFolderId));
-  closeFolder();
+  const { term, id } = opened;
+  const dirs = await dirsOf(term);
+  const parent = dirs.find(d => d.id === id)?.parent;
+  await saveDirsOf(term, dirs.filter(d => d.id !== id));
+  if (parent || term) { opened = { term, id: parent ?? null }; await drawFolder(); } else closeFolder();
   await render();
 };
 $('folder').onclick = e => { if (e.target === $('folder')) closeFolder(); };
@@ -304,11 +390,18 @@ const appMenu = async li => {
   const rec = (await load()).find(r => r.id === Number(li.dataset.id));
   if (rec) menu(rec);
 };
+// 앱은 어디에나, 폴더는 폴더 위에만 놓아 넣을 수 있음
+const canMerge = (drag, target) => {
+  const from = drag.dataset.key, to = target.dataset.key;
+  if (from === 'f' + TERM || from === 'back') return false;
+  return from[0] === 'a' || to[0] === 'f' || to === 'back';
+};
+const onHold = li => li.dataset.id ? appMenu(li) : li.dataset.key !== 'back' && openFolder(li.dataset.key.slice(1));
 sortable($('list'), 'li', {
   canDrag: () => !$('search').value.trim(),
   scroller: $('home'),
-  canMerge: drag => drag.dataset.key[0] === 'a',
-  onHold: li => li.dataset.id ? appMenu(li) : openFolder(li.dataset.key.slice(1)),
+  canMerge,
+  onHold,
   onDrop: async (els, { el: held, merge, cancelled }) => {
     if (cancelled) return render();
     if (merge) await addToFolder(held.dataset.key, merge.dataset.key);
@@ -323,18 +416,24 @@ sortable($('list'), 'li', {
 sortable($('folderList'), 'li', {
   canDrag: () => true,
   bounds: () => $('folderPanel').getBoundingClientRect(),
-  onHold: appMenu,
-  onDrop: async (els, { el: held, outside, cancelled }) => {
-    if (cancelled) return drawFolder();
-    if (outside) return leaveFolder(Number(held.dataset.id));
-    const all = await load();
-    const ids = els.filter(li => li.dataset.id).map(li => Number(li.dataset.id));
-    const members = all.filter(r => ids.includes(r.id));
-    if (!members.length) return drawFolder();
-    const base = Math.floor(Math.min(...members.map(r => r.order ?? all.length)));
-    for (const rec of members) { rec.order = base + ids.indexOf(rec.id) / 1000; await save(rec); }
-    await drawFolder();
+  canMerge,
+  onHold,
+  onDrop: async (els, { el: held, merge, outside, cancelled }) => {
+    const key = held.dataset.key;
+    if (cancelled || key === 'back') return drawFolder();
+    if (outside) return leaveFolder(key);
+    if (merge) await addToFolder(key, merge.dataset.key);
+    else {
+      const keys = els.map(li => li.dataset.key).filter(k => k !== 'back');
+      const { term } = opened;
+      await saveDirsOf(term, (await dirsOf(term)).map(d => keys.includes('f' + d.id) ? { ...d, order: keys.indexOf('f' + d.id) } : d));
+      for (const rec of await load()) {
+        const i = keys.indexOf('a' + rec.id);
+        if (i >= 0) { rec.order = i; await save(rec); }
+      }
+    }
     await render();
+    await drawFolder();
   }
 });
 

@@ -42,7 +42,7 @@ dialog button{display:block;width:100%;text-align:left;margin:4px 0}
 <div id="keys"></div>
 <dialog id="dList"><div id="list"></div><button data-close>닫기</button></dialog>
 <dialog id="dCmd"><table><tr><th>명령어</th><td>뜻</td></tr><tr><th>dir / ls</th><td>목록 보기</td></tr><tr><th>tree</th><td>폴더 구조 보기 (/f 는 파일까지)</td></tr><tr><th>cd</th><td>폴더 이동</td></tr><tr><th>pwd</th><td>지금 위치 보기</td></tr><tr><th>mkdir / md</th><td>폴더 만들기</td></tr><tr><th>ni</th><td>파일이나 폴더 만들기</td></tr><tr><th>touch</th><td>빈 파일 만들기</td></tr><tr><th>cat / type</th><td>파일 내용 보기</td></tr><tr><th>head / tail</th><td>앞부분 / 뒷부분 보기</td></tr><tr><th>echo</th><td>글자 출력</td></tr><tr><th>cp / copy</th><td>복사</td></tr><tr><th>mv / move</th><td>옮기기</td></tr><tr><th>ren</th><td>이름 바꾸기</td></tr><tr><th>rm / del</th><td>삭제</td></tr><tr><th>rmdir / rd</th><td>빈 폴더 삭제</td></tr><tr><th>grep / sls / findstr</th><td>글자 찾기</td></tr><tr><th>find</th><td>파일 찾기</td></tr><tr><th>sort</th><td>정렬</td></tr><tr><th>uniq</th><td>붙어 있는 중복 줄 없애기</td></tr><tr><th>wc / measure</th><td>줄, 단어 등 세기</td></tr><tr><th>Test-Path</th><td>있는지 확인</td></tr><tr><th>history</th><td>지난 명령 보기</td></tr><tr><th>cls / clear</th><td>화면 지우기</td></tr><tr><th>date</th><td>날짜와 시간</td></tr><tr><th>whoami</th><td>사용자 이름</td></tr><tr><th>hostname</th><td>컴퓨터 이름</td></tr><tr><th>help / man</th><td>도움말</td></tr><tr><th>gcm</th><td>명령어 이름 목록</td></tr><tr><th>practice</th><td>터미널 훈련장 열기</td></tr><tr><th>next</th><td>다음 임무 (훈련장)</td></tr><tr><th>exit</th><td>훈련장에서 나가기</td></tr><tr><th>|</th><td>앞 결과를 뒤 명령에 넘기기</td></tr><tr><th>&gt; / &gt;&gt;</th><td>파일에 덮어쓰기 / 덧붙이기</td></tr><tr><th>; / &amp;&amp;</th><td>이어 실행 / 성공하면 이어 실행</td></tr><tr><th>* / ?</th><td>여러 글자 / 한 글자 대신</td></tr></table><button data-close>닫기</button></dialog>
-<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.9</div></dialog>
+<dialog id="dSet"><p>설정</p><button id="bCmd">명령어 표</button><button id="bReset">진행 기록 지우기</button><button data-close>닫기</button><div id="ver">v1.10</div></dialog>
 <script>
 "use strict";
 /*CORE*/
@@ -348,8 +348,9 @@ const MISSIONS=[
 // ── 내 뷰어(실제) 모드: 뷰어의 앱을 파일로, 폴더를 폴더로 ──
 function mount(tree){
   const file=a=>Object.assign(F(a.html),{id:a.id,o:a.html});
-  const me=D();tree.root.forEach(a=>me.c[a.name]=file(a));
-  tree.dirs.forEach(d=>{const n=me.c[d.name]=D();n.id=d.id;d.apps.forEach(a=>n.c[a.name]=file(a));});
+  const me=D();
+  const fill=(n,apps,dirs)=>{apps.forEach(a=>n.c[a.name]=file(a));(dirs||[]).forEach(d=>{const c=n.c[d.name]=D();c.id=d.id;fill(c,d.apps,d.dirs);});};
+  fill(me,tree.root,tree.dirs);
   root=D({home:D({me})});if(!get(cwd))cwd=HOME;
 }
 function unmount(){
@@ -360,15 +361,13 @@ function unmount(){
     if(n.d!==n.o)fail(name+": 앱 내용 고치기는 아직 안 돼");
     return n.id?{id:n.id,name}:{src:n.src,name};
   };
-  const tree={root:[],dirs:[]};
-  for(const [name,n] of Object.entries(me.c)){
-    if(n.t==="f"){tree.root.push(app(name,n));continue;}
-    const apps=Object.entries(n.c).map(([k,v])=>{if(v.t!=="f")fail(k+": 뷰어는 폴더 안에 폴더를 못 만들어");return app(k,v);});
-    tree.dirs.push({id:n.id,name,apps});
-  }
-  return tree;
+  const walk=n=>{const apps=[],dirs=[];
+    for(const [name,c] of Object.entries(n.c)){if(c.t==="f")apps.push(app(name,c));else dirs.push(Object.assign({id:c.id,name},walk(c)));}
+    return{apps,dirs};};
+  const top=walk(me);
+  return{root:top.apps,dirs:top.dirs};
 }
-const stamp=t=>JSON.stringify([t.root.map(a=>[a.id,a.src,a.name]).sort(),t.dirs.map(d=>[d.id||"",d.name,d.apps.map(a=>[a.id,a.src,a.name]).sort()]).sort()]);
+const stamp=t=>{const apps=l=>l.map(a=>[a.id,a.src,a.name]).sort();const dir=d=>[d.id||"",d.name,apps(d.apps),(d.dirs||[]).map(dir).sort()];return JSON.stringify([apps(t.root),t.dirs.map(dir).sort()]);};
 /*ENDCORE*/
 const $=id=>document.getElementById(id);
 const KEY="terminalDojo.v1";

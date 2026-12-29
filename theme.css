@@ -118,3 +118,10 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #dock button:not(#more) svg{width:21px;height:21px}
 #dock:not(.open) button:not(#more){display:none}
 @media(prefers-reduced-motion:reduce){#dock button:not(#more){animation:none}}
+
+/* 폴더 창은 JS로 여는 효과를 주므로 CSS 효과를 겹치지 않음 (겹치면 한 번 튕김) */
+#folderPanel{animation:none}
+#folderNew{display:block;width:auto;margin:0 0 8px;padding:9px 20px;border-radius:999px;font-size:14px;text-align:center}
+#editText{background:var(--row);color:var(--ink);border:1px solid var(--line)}
+.open .ico.folder .ico.folder{display:block;padding:0;background:var(--folder) center/100% 100% no-repeat}
+.livedir .livedir{margin:6px 0 0}

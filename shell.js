@@ -17,36 +17,43 @@ function freeName(name, taken) {
 
 async function snapshot() {
   const all = (await load()).filter(r => r.term && !r.terminal).sort(byOrder);
-  const pinned = await loadTermDirs();
-  const groups = new Map(pinned.map(d => [d.id, { id: d.id, name: d.name, recs: [] }]));
-  const root = [];
-  for (const r of all) {
-    if (r.folder && !groups.has(r.folder)) groups.set(r.folder, { id: r.folder, name: r.folderName || '폴더', recs: [] });
-    const g = groups.get(r.folder);
-    if (g) { g.recs.push(r); g.name = r.folderName || g.name; } else root.push(r);
-  }
-  const taken = new Set();
-  const app = r => { const name = freeName(shellName(r.name), taken); taken.add(name); return { id: r.id, name, html: r.html }; };
-  const rootApps = root.map(app);
-  const dirs = [...groups.values()].map(g => {
-    const name = freeName(shellName(g.name), taken); taken.add(name);
-    return { id: g.id, name, apps: g.recs.map(app) };
-  });
-  return { root: rootApps, dirs };
+  const dirs = (await loadTermDirs()).sort(byOrder);
+  const known = new Set(dirs.map(d => d.id));
+  const at = id => id && known.has(id) ? id : null;
+  const level = (parent, depth) => {
+    const taken = new Set();
+    const name = s => { const out = freeName(shellName(s), taken); taken.add(out); return out; };
+    return {
+      apps: all.filter(r => at(r.folder) === parent).map(r => ({ id: r.id, name: name(r.name), html: r.html })),
+      dirs: depth > 20 ? [] : dirs.filter(d => at(d.parent) === parent).map(d => ({ id: d.id, name: name(d.name), ...level(d.id, depth + 1) }))
+    };
+  };
+  const top = level(null, 0);
+  return { root: top.apps, dirs: top.dirs };
 }
+const allDirs = list => list.flatMap(d => [d, ...allDirs(d.dirs || [])]);
+const allApps = tree => [...tree.root, ...allDirs(tree.dirs).flatMap(d => d.apps)];
 
 // 터미널이 보낸 "바뀐 뒤의 모습"을 저장. 빠진 앱은 지우지 않고 휴지통으로
 async function applyTree(want) {
   const before = await snapshot();
-  const shown = new Map([...before.root, ...before.dirs.flatMap(d => d.apps)].map(a => [a.id, a.name]));
+  const shown = new Map(allApps(before).map(a => [a.id, a.name]));
   const all = await load();
   const byId = new Map(all.filter(r => shown.has(r.id)).map(r => [r.id, r]));
   const oldDirs = await loadTermDirs();
-  const dirs = want.dirs.map(d => {
-    const known = before.dirs.find(x => x.id === d.id);
-    return { id: known ? d.id : uid(), name: String(d.name), apps: d.apps, order: oldDirs.find(x => x.id === d.id)?.order };
+  const had = new Set(allDirs(before.dirs).map(d => d.id));
+  const used = new Set();
+  const dirs = [];
+  const items = want.root.map(a => [a, null]);
+  const walk = (list, parent) => list.forEach(w => {
+    const id = had.has(w.id) && !used.has(w.id) ? w.id : uid(); // 복사한 폴더는 새 id
+    used.add(id);
+    const d = { id, name: String(w.name), parent, order: oldDirs.find(x => x.id === id)?.order };
+    dirs.push(d);
+    items.push(...w.apps.map(a => [a, d]));
+    walk(w.dirs || [], id);
   });
-  const items = [...want.root.map(a => [a, null]), ...dirs.flatMap(d => d.apps.map(a => [a, d]))];
+  walk(want.dirs, undefined);
   const kept = items.filter(([a]) => byId.has(a.id));
   const taken = new Set([ // Terminal 밖의 앱 이름과도 겹치지 않게
     ...all.filter(r => !shown.has(r.id)).map(r => r.name),
@@ -88,7 +95,7 @@ async function applyTree(want) {
     await save(rec);
     closeTab(id);
   }
-  await saveTermDirs(dirs.map(({ id, name, order }) => ({ id, name, order })));
+  await saveTermDirs(dirs);
   await render();
   await drawLive();
   return { notes };
@@ -133,15 +140,16 @@ async function drawLive() {
     li.append(iconEl(recs.get(a.id)), el('span', 'name', a.name));
     return mark(li, 'a' + a.id, where + '/' + a.name);
   };
-  const boxes = snap.dirs.map(d => {
+  const boxOf = d => {
     const box = el('div', 'livedir');
     const ul = el('ul');
     ul.append(...d.apps.map(a => tile(a, d.id)));
-    const title = el('b', '', d.name + (d.apps.length ? '' : ' (비어 있음)'));
+    const title = el('b', '', d.name + (d.apps.length || d.dirs.length ? '' : ' (비어 있음)'));
     title.prepend(el('i', 'fico'));
-    box.append(title, ul);
+    box.append(title, ...d.dirs.map(boxOf), ul);
     return mark(box, 'f' + d.id, d.name);
-  });
+  };
+  const boxes = snap.dirs.map(boxOf);
   const rootList = el('ul');
   rootList.append(...snap.root.map(a => tile(a, '')));
   $('liveList').replaceChildren(...boxes, rootList);

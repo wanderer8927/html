@@ -2,6 +2,7 @@
 // ── 수정 노트와 백업 ──
 let groups = []; // { id, name, fileId, items: [{ id, text, done, at }] }
 let groupId = null, hideDone = false;
+const ALL = 'all', SUM = 'sum'; // 전체 수정사항 / 모든 노트 모아보기(저장되는 노트가 아님)
 const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
@@ -21,50 +22,83 @@ const group = () => groups.find(g => g.id === groupId);
 
 // fileId를 주면 그 앱의 노트를 엶 (없으면 만듦)
 async function openNotes(fileId) {
+  // 앱에 속하지 않는 전체 수정사항
+  if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: '전체', fileId: null, items: [] });
   const all = (await load()).filter(r => !r.terminal || r.id === fileId);
   for (const rec of all) {
     let g = groups.find(x => x.fileId === rec.id);
     if (!g) { // 같은 이름의 연결 안 된 노트가 있으면 이어 붙임
-      g = groups.find(x => !x.fileId && x.name === rec.name);
+      g = groups.find(x => !x.fileId && x.id !== ALL && x.name === rec.name);
       if (g) g.fileId = rec.id;
       else groups.push({ id: uid(), name: rec.name, fileId: rec.id, items: [] });
     }
   }
   const wanted = fileId && groups.find(g => g.fileId === fileId);
   if (wanted) groupId = wanted.id;
-  else if (!group()) groupId = groups[0]?.id ?? null;
+  else if (!fileId || !group()) groupId = ALL;
   $('panel').hidden = false;
   drawNotes();
 }
 
+const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
+const shownItems = g => g.items.filter(i => !(hideDone && i.done));
+
+function itemRow(g, it) {
+  const li = document.createElement('li');
+  const box = document.createElement('input');
+  box.type = 'checkbox'; box.checked = it.done;
+  box.onchange = () => { it.done = box.checked; saveNotes(); drawNotes(); };
+  const body = document.createElement('div');
+  body.className = it.done ? 'body done' : 'body';
+  body.textContent = it.text;
+  const btn = (text, fn) => {
+    const b = document.createElement('button');
+    b.className = 'sub'; b.textContent = text; b.onclick = fn; return b;
+  };
+  li.append(box, body,
+    btn('수정', () => editItem(it)),
+    btn('삭제', async () => { if (await ask('이 항목을 삭제할까요?', { ok: '삭제', warn: true })) { g.items = g.items.filter(x => x !== it); saveNotes(); drawNotes(); } }));
+  return li;
+}
+
 function drawNotes() {
-  $('noteApp').replaceChildren(...[...groups].sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(g => {
-    const n = g.items.filter(i => !i.done).length;
-    return new Option(g.name + (n ? ` (${n})` : ''), g.id, false, g.id === groupId);
-  }));
-  const g = group();
-  for (const id of ['noteText', 'noteSave', 'noteCopy']) $(id).disabled = !g;
-  $('noteDelApp').hidden = !g || !!g.fileId;
+  const count = list => list.filter(i => !i.done).length;
+  const option = (name, id, n) => new Option(name + (n ? ` (${n})` : ''), id, false, id === groupId);
+  const options = inOrder().map(g => option(g.name, g.id, count(g.items)));
+  options.splice(1, 0, option('모아보기', SUM, count(groups.flatMap(g => g.items))));
+  $('noteApp').replaceChildren(...options);
+  const g = group(), sum = groupId === SUM;
+  for (const id of ['noteText', 'noteSave']) { $(id).hidden = sum; $(id).disabled = !g; }
+  $('noteCopy').disabled = !g && !sum;
+  $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteText').value = drafts[groupId] || '';
   $('noteHide').textContent = hideDone ? '완료 보기' : '완료 숨기기';
-  $('noteList').replaceChildren(...(g ? g.items.filter(i => !(hideDone && i.done)) : []).map(it => {
-    const li = document.createElement('li');
-    const box = document.createElement('input');
-    box.type = 'checkbox'; box.checked = it.done;
-    box.onchange = () => { it.done = box.checked; saveNotes(); drawNotes(); };
-    const body = document.createElement('div');
-    body.className = it.done ? 'body done' : 'body';
-    body.textContent = it.text;
-    const btn = (text, fn) => {
-      const b = document.createElement('button');
-      b.className = 'sub'; b.textContent = text; b.onclick = fn; return b;
-    };
-    li.append(box, body,
-      btn('수정', async () => { const t = (await ask('내용 수정', { input: it.text }) || '').trim(); if (t) { it.text = t; saveNotes(); drawNotes(); } }),
-      btn('삭제', async () => { if (await ask('이 항목을 삭제할까요?', { ok: '삭제', warn: true })) { g.items = g.items.filter(x => x !== it); saveNotes(); drawNotes(); } }));
-    return li;
-  }));
+  const rows = g ? shownItems(g).map(it => itemRow(g, it))
+    : sum ? inOrder().filter(x => shownItems(x).length).flatMap(x => {
+      const head = document.createElement('li');
+      head.className = 'head'; head.textContent = x.name;
+      return [head, ...shownItems(x).map(it => itemRow(x, it))];
+    }) : [];
+  $('noteList').replaceChildren(...rows);
 }
+
+// 항목 수정 창: 저장 버튼을 눌러야만 저장 (바깥을 눌러도 닫히지 않음)
+let editing = null;
+function editItem(it) {
+  editing = it;
+  const field = $('editText');
+  field.value = it.text;
+  $('editBox').showModal();
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+$('editCancel').onclick = () => $('editBox').close();
+$('editSave').onclick = () => {
+  const text = $('editText').value.trim();
+  if (!text) return;
+  editing.text = text; saveNotes(); drawNotes();
+  $('editBox').close();
+};
 
 $('note').onclick = () => { if ($('panel').hidden) openNotes(current); else $('panel').hidden = true; };
 $('homeNotes').onclick = () => openNotes(null);
@@ -87,13 +121,15 @@ $('noteAddApp').onclick = async () => {
 $('noteDelApp').onclick = async () => {
   const g = group();
   if (!await ask(`"${g.name}" 노트 ${g.items.length}개를 삭제할까요?`, { ok: '삭제', warn: true })) return;
-  groups = groups.filter(x => x !== g); groupId = groups[0]?.id ?? null; saveNotes(); drawNotes();
+  groups = groups.filter(x => x !== g); groupId = ALL; saveNotes(); drawNotes();
 };
 $('noteHide').onclick = () => { hideDone = !hideDone; drawNotes(); };
 $('noteCopy').onclick = async () => {
-  const g = group(), open = g.items.filter(i => !i.done);
-  if (!open.length) return say('남은 항목이 없습니다.');
-  const text = `[${g.name}] 고칠 점\n` + open.map((i, n) => `${n + 1}. ${i.text}`).join('\n');
+  const text = (groupId === SUM ? inOrder() : [group()]).map(g => {
+    const open = g.items.filter(i => !i.done);
+    return open.length ? `[${g.name}] 고칠 점\n` + open.map((i, n) => `${n + 1}. ${i.text}`).join('\n') : '';
+  }).filter(Boolean).join('\n\n');
+  if (!text) return say('남은 항목이 없습니다.');
   try { await navigator.clipboard.writeText(text); say('복사했습니다.'); }
   catch { prompt('아래 내용을 복사해 주세요', text); }
 };

@@ -101,34 +101,28 @@ async function githubIcon(rec, input) {
 // 화면에는 확장자 없이 표시
 const label = rec => rec.name.replace(/\.html?$/i, '') || rec.name;
 async function render() {
+  await migrateFolders();
   const all = (await load()).filter(r => !r.terminal); // 숨김 터미널은 홈에 없음
   for (const r of all) if (r.icon === undefined) { r.icon = await findIcon(r.html); await save(r); }
-  const dirs = await loadDirs();
-  const pinned = id => dirs.some(d => d.id === id);
   const q = $('search').value.trim().toLowerCase();
   const byName = (a, b) => a.name.localeCompare(b.name, 'ko');
   const recent = $('sort').value === 'recent';
   const manual = $('sort').value === 'manual';
+  const tree = folderTree(all, await loadDirs(), false);
+  const appOf = r => ({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
+  // 폴더 안 모든 앱 (최근 사용·즐겨찾기 정렬에 씀)
+  const deep = id => [...tree.apps(id), ...tree.subs(id).flatMap(d => deep(d.id))];
   // 검색 중에는 폴더를 풀어서 앱만 보여 줌
-  const tiles = [];
-  const members = new Map();
-  for (const r of all) if (r.folder && !r.term && !q) members.set(r.folder, [...(members.get(r.folder) || []), r]);
-  for (const r of all) {
-    if (!r.name.toLowerCase().includes(q) || (r.term && !q)) continue; // Terminal 안의 앱은 폴더에 모음
-    const group = members.get(r.folder);
-    if (!group || (group.length < 2 && !pinned(r.folder))) tiles.push({ rec: r, name: r.name, fav: r.fav, opened: r.opened, order: r.order });
+  const tiles = q ? all.filter(r => r.name.toLowerCase().includes(q)).map(appOf) : tree.apps(null).map(appOf);
+  if (!q) for (const d of tree.subs(null)) {
+    const inside = deep(d.id);
+    tiles.push({ id: d.id, items: tree.items(d.id), name: d.name, fav: inside.some(r => r.fav),
+      opened: Math.max(0, ...inside.map(r => r.opened || 0)), order: d.order ?? 1e9 });
   }
-  for (const [id, group] of members) {
-    if (group.length < 2 && !pinned(id)) continue;
-    group.sort(byOrder);
-    tiles.push({ id, group, name: group[0].folderName || '폴더', fav: group.some(r => r.fav),
-      opened: Math.max(...group.map(r => r.opened || 0)), order: Math.floor(group[0].order ?? 1e9) });
-  }
-  if (!q) for (const d of dirs) if (!members.has(d.id)) tiles.push({ id: d.id, group: [], name: d.name, opened: 0, order: d.order ?? 1e9 });
   // 터미널을 한 번이라도 열었으면 Terminal 폴더를 둠
   if (!q && (await load()).some(r => r.terminal || r.term)) {
-    const inside = all.filter(r => r.term && !r.terminal).sort(byOrder);
-    tiles.push({ id: TERM, group: inside, name: 'Terminal', opened: Math.max(0, ...inside.map(r => r.opened || 0)),
+    const term = folderTree(all, await loadTermDirs(), true);
+    tiles.push({ id: TERM, items: term.items(null), name: 'Terminal', opened: Math.max(0, ...all.filter(r => r.term).map(r => r.opened || 0)),
       order: (await req(meta('readonly').get('termorder'))) ?? 1e9 });
   }
   tiles.sort(manual
@@ -136,16 +130,7 @@ async function render() {
     : (a, b) => !!b.fav - !!a.fav || (recent && (b.opened || 0) - (a.opened || 0)) || byName(a, b));
   $('empty').hidden = tiles.length > 0;
   $('empty').textContent = all.length ? '검색 결과가 없습니다.' : '오른쪽 아래 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.';
-  $('list').replaceChildren(...tiles.map(t => {
-    if (t.rec) return appTile(t.rec);
-    const li = el('li');
-    li.dataset.key = 'f' + t.id;
-    const open = el('button', 'open');
-    open.append(folderIcon(t.group), el('span', 'name', t.name));
-    open.onclick = () => openFolder(t.id);
-    li.append(open);
-    return li;
-  }));
+  $('list').replaceChildren(...tiles.map(t => t.rec ? appTile(t.rec) : dirTile('f' + t.id, t.name, t.items, () => openFolder(t.id))));
 }
 
 function pick(input, fn) {
