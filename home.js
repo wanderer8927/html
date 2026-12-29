@@ -478,7 +478,10 @@ function folderArt(light, dark, pale) {
 function applyWall() {
   let [, css, tint, light, dark, pale = false] = WALLS[wall.preset] || WALLS[0];
   const live = wall.auto && !wall.photo;
-  if (live) [tint, light, dark] = SKY_TINT[timeSlot()];
+  if (live) { // 1분마다 하늘 색과 함께 조금씩 바뀜
+    const now = new Date();
+    [tint, light, dark] = palette(now.getHours() * 60 + now.getMinutes(), sunTimes(now)).ui;
+  }
   if (live) Sky.start();
   else Sky.stop();
   $('home').classList.toggle('live', live);
@@ -489,6 +492,12 @@ function applyWall() {
   }
   $('home').classList.toggle('pale', pale);
   document.documentElement.dataset.sky = (live ? ['morning', 'day'].includes(timeSlot()) : pale) ? 'day' : 'night';
+  // 시간 배경에서는 버튼·아이콘 강조색도 하늘을 따라감 (다른 배경은 기본색)
+  const style = document.documentElement.style, bright = document.documentElement.dataset.sky === 'day';
+  if (live) {
+    style.setProperty('--accent', bright ? `color-mix(in srgb, ${dark} 85%, #000)` : `color-mix(in srgb, ${light} 75%, #fff)`);
+    style.setProperty('--accent-ink', bright ? '#fff' : '#1d1a38');
+  } else { style.removeProperty('--accent'); style.removeProperty('--accent-ink'); }
   // 밝은 배경은 바탕을 뒤에 깔고 그 위에 구름을 흘려보냄
   const cloudy = pale && !wall.photo && !live;
   $('clouds').hidden = !cloudy;

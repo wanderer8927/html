@@ -1,5 +1,5 @@
 // 파일을 고치면 v1 → v2 로 올려 주세요.
-const CACHE = 'html-viewer-v39';
+const CACHE = 'html-viewer-v40';
 const ASSETS = ['./', 'index.html', 'theme.css', 'drag.js', 'app.js', 'sky.js', 'notes.js', 'shell.js', 'home.js', 'terminal_dojo.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)

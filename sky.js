@@ -57,14 +57,14 @@ function moonPhase(t = Date.now()) {
   return (((moonAt(d).lon - sunAt(d).lon) / 360) % 1 + 1) % 1;
 }
 
-// 하늘 4색, 산 4겹(먼 곳부터), 안개색, 구름색, 별 밝기
+// 하늘 4색, 산 4겹(먼 곳부터), 안개색, 구름색, 별 밝기, 화면 색(팝업·버튼 밝은 색·어두운 색)
 const PAL = {
-  night:   { sky: ['#0b1030', '#252a66', '#54478a', '#8a6a9c'], hill: ['#4b4684', '#302f66', '#1c1f48', '#0d1028'], haze: '#6a5a94', cloud: '#7b7fb4', star: 1 },
-  dawn:    { sky: ['#1d2b55', '#4f5a8e', '#c795a8', '#f6d0b8'], hill: ['#8a7ba0', '#5f5a86', '#3d3c66', '#22233f'], haze: '#c89cac', cloud: '#f2c0c0', star: .25 },
-  morning: { sky: ['#2f6fb0', '#6fa8d8', '#bcd8e8', '#f5e6c8'], hill: ['#6f93ad', '#4a7590', '#2f586e', '#1a3848'], haze: '#9cbccb', cloud: '#fff8ec', star: 0 },
-  day:     { sky: ['#1a56a8', '#3a84cc', '#8cc4e8', '#cfe8f4'], hill: ['#5a8aa8', '#34708a', '#1f5662', '#103638'], haze: '#8ab6c2', cloud: '#ffffff', star: 0 },
-  sunset:  { sky: ['#243b66', '#6a5a8e', '#e08a72', '#f6c58a'], hill: ['#a8607a', '#70466e', '#452f58', '#221a38'], haze: '#d08876', cloud: '#ffb08c', star: 0 },
-  evening: { sky: ['#101842', '#2e2e6c', '#7a4c86', '#d08a80'], hill: ['#5e4274', '#40305e', '#281f46', '#14122a'], haze: '#845478', cloud: '#a8729c', star: .5 }
+  night:   { sky: ['#0b1030', '#252a66', '#54478a', '#8a6a9c'], hill: ['#4b4684', '#302f66', '#1c1f48', '#0d1028'], haze: '#6a5a94', cloud: '#7b7fb4', star: 1, ui: ['#252a58', '#a6aeff', '#5a5cc8'] },
+  dawn:    { sky: ['#1d2b55', '#4f5a8e', '#c795a8', '#f6d0b8'], hill: ['#8a7ba0', '#5f5a86', '#3d3c66', '#22233f'], haze: '#c89cac', cloud: '#f2c0c0', star: .25, ui: ['#3d3c66', '#eab0c4', '#90699e'] },
+  morning: { sky: ['#2f6fb0', '#6fa8d8', '#bcd8e8', '#f5e6c8'], hill: ['#6f93ad', '#4a7590', '#2f586e', '#1a3848'], haze: '#9cbccb', cloud: '#fff8ec', star: 0, ui: ['#28485a', '#8ed4f0', '#3b82b4'] },
+  day:     { sky: ['#1a56a8', '#3a84cc', '#8cc4e8', '#cfe8f4'], hill: ['#5a8aa8', '#34708a', '#1f5662', '#103638'], haze: '#8ab6c2', cloud: '#ffffff', star: 0, ui: ['#1f4a58', '#7edde2', '#1f8b9a'] },
+  sunset:  { sky: ['#243b66', '#6a5a8e', '#e08a72', '#f6c58a'], hill: ['#a8607a', '#70466e', '#452f58', '#221a38'], haze: '#d08876', cloud: '#ffb08c', star: 0, ui: ['#4a2f55', '#ffb286', '#cc5c66'] },
+  evening: { sky: ['#101842', '#2e2e6c', '#7a4c86', '#d08a80'], hill: ['#5e4274', '#40305e', '#281f46', '#14122a'], haze: '#845478', cloud: '#a8729c', star: .5, ui: ['#33244e', '#cf9ae4', '#80509e'] }
 };
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.substr(i, 2), 16) * (1 - t) + parseInt(b.substr(i, 2), 16) * t).toString(16).padStart(2, '0')).join('');
 // 지금 시각의 색: 앞뒤 기준 색을 섞음
@@ -75,7 +75,7 @@ function palette(m, { rise, set }) {
   const [t0, a] = keys[i - 1], [t1, b] = keys[i];
   const t = t1 > t0 ? (m - t0) / (t1 - t0) : 0, A = PAL[a], B = PAL[b];
   const list = k => A[k].map((c, j) => mix(c, B[k][j], t));
-  return { sky: list('sky'), hill: list('hill'), haze: mix(A.haze, B.haze, t), cloud: mix(A.cloud, B.cloud, t), star: A.star * (1 - t) + B.star * t };
+  return { sky: list('sky'), hill: list('hill'), haze: mix(A.haze, B.haze, t), cloud: mix(A.cloud, B.cloud, t), ui: list('ui'), star: A.star * (1 - t) + B.star * t };
 }
 
 const Sky = (() => {
@@ -238,12 +238,7 @@ const Sky = (() => {
   return { start, stop };
 })();
 
-// 팝업·아이콘 색: [팝업, 밝은 색, 어두운 색]
-const SKY_TINT = {
-  dawn: ['#3d3c66', '#d8a0c0', '#8a6a9c'], morning: ['#28485a', '#6cc0e0', '#2f7a9c'],
-  day: ['#1f4a58', '#5cc8d0', '#1f7f8c'], sunset: ['#4a2f55', '#ffa274', '#c8605a'],
-  evening: ['#33244e', '#c890e0', '#80509c'], night: ['#252a58', '#a0a8ff', '#5a5cc8']
-};
+// 낮·밤 화면 디자인을 고르는 시간대
 function timeSlot(now = new Date()) {
   const m = now.getHours() * 60 + now.getMinutes(), { rise, set } = sunTimes(now);
   if (m < rise - 60 || m >= set + 100) return 'night';
