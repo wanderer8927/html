@@ -621,7 +621,7 @@ const homeIcon = rec => rec && $('list')
   .querySelector(rec.folder && !$('list').querySelector(`[data-key="a${rec.id}"]`)
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
-init().then(() => updateApps(true)).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
+init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
 
 // ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
 const LOCK = '1211b78610929c31e748981c4df7adba9b068e63fd887ec1a3b1af46c2dba1c1';

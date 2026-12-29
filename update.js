@@ -59,9 +59,29 @@ async function checkApps() {
   if (!news.length) return;
   drawTabs();
   await render();
-  const toast = el('div', 'toast', news.join(' · '));
-  $('toasts').append(toast);
-  setTimeout(() => toast.remove(), 7000);
+  news.forEach(notice);
+}
+// 업데이트 알림: 한 줄씩 세로로 쌓이고, 3초 뒤에 서서히 사라짐
+// 잠금 화면이 덮고 있으면 풀린 뒤에 보여 줌 (안 보이는 동안 사라지지 않게)
+function notice(text) {
+  const show = () => {
+    const toast = el('div', 'toast notice', text);
+    $('toasts').append(toast);
+    setTimeout(() => toast.classList.add('fade'), 3000);
+    setTimeout(() => toast.remove(), 4500);
+  };
+  const lock = $('lock');
+  if (lock.hidden) return show();
+  const wait = new MutationObserver(() => { if (lock.hidden) { wait.disconnect(); show(); } });
+  wait.observe(lock, { attributes: true, attributeFilter: ['hidden'] });
+}
+// 뷰어가 새 버전으로 바뀌었으면 처음 켤 때 한 번 알려 줌. used: 전부터 쓰던 뷰어인지
+function noticeViewer(used) {
+  const now = $('viewerVer').textContent;
+  let was = null;
+  try { was = localStorage.getItem('hv-version'); localStorage.setItem('hv-version', now); } catch { return; }
+  if (was && was !== now) notice(`Viewer ${was} → ${now}`);
+  else if (!was && used) notice(`Viewer ${now} 업데이트`); // 이전 버전을 적어 두기 전에서 올라온 경우
 }
 addEventListener('online', () => updateApps(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) updateApps(); });
