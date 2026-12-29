@@ -129,11 +129,15 @@ function grow() {
   $('claudeSend').disabled = !sync || !t.value.trim();
 }
 $('claudeText').addEventListener('input', grow);
-// 화면 키보드가 올라오면 입력칸이 가리지 않게 높이를 맞춤
+// 화면 키보드가 올라오면 입력칸이 가리지 않게 높이를 맞춤.
+// 손가락으로 화면을 당길 때도 visualViewport 값이 바뀌므로, 입력 중이고 키보드만큼 줄었을 때만 적용
 function fit() {
   const v = visualViewport;
-  $('claude').style.bottom = v && talking() ? Math.max(0, innerHeight - v.height - v.offsetTop) + 'px' : '';
+  const keys = v && talking() && document.activeElement === $('claudeText') ? innerHeight - v.height : 0;
+  $('claude').style.bottom = keys > 120 ? Math.max(0, keys - Math.max(0, v.offsetTop)) + 'px' : '';
 }
+$('claudeText').addEventListener('focus', fit);
+$('claudeText').addEventListener('blur', fit);
 visualViewport?.addEventListener('resize', fit);
 visualViewport?.addEventListener('scroll', fit);
 // 다른 앱처럼 탭으로 열림. 파일이 아니라 뷰어의 화면이라 앱 목록에는 저장하지 않음
