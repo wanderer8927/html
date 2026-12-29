@@ -3,6 +3,7 @@
 // 답은 같은 저장소의 replies.md에서 읽음. 오프라인이면 적어 두었다가 연결되면 보냄
 let box = { msgs: [], replies: '', releasedAt: 0 }; // msgs: { id, kind: 'chat'|'notes', text, at, up, sentAt }
 let flushing = false, flushTimer = 0, askError = '', picked = null, drawn = '', pickNote = '';
+let dropping = new Set(); // 고르기 화면에서 취소하려고 누른 항목. '저장'·'보내기'를 눌러야 취소됨
 const saveBox = () => req(meta('readwrite').put(box, 'claude'));
 const stamp = () => new Date().toISOString().replace(/\D/g, '');
 
@@ -37,13 +38,16 @@ function sameAsSent(m, g, i) {
 }
 const holds = (m, g, i) => !isOff(m, i.id) && (!m.items || m.items.includes(i.id)) && sameAsSent(m, g, i); // items 가 없는 것은 v2.06 까지 보낸 요청
 // 예약·기다림 취소. 이미 보낸 요청은 저장소의 요청 파일에서 그 항목을 지움
-async function cancelAsk(g, i) {
-  const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id) && holds(m, g, i));
-  for (const m of open) { m.off = [...(m.off || []), i.id]; m.dirty = true; }
-  pickNote = open.some(m => m.sentAt) ? '기다림을 취소했습니다. 이미 시작된 작업은 멈추지 않을 수 있어요.' : '예약을 취소했습니다.';
-  drawAsk();
+async function cancelAsks(list) {
+  let started = false;
+  for (const { g, i } of list) {
+    const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id) && holds(m, g, i));
+    for (const m of open) { m.off = [...(m.off || []), i.id]; m.dirty = true; }
+    started ||= open.some(m => m.sentAt);
+  }
   await saveBox();
   drawClaude(); flush();
+  return started;
 }
 // 요청한 노트 항목에 상태 표시: 예약 중(글자)·요청함(빛 테두리만) / 답 받음(체크 그림). 목록은 다시 그리지 않고 표시만 바꿈
 function markAsked() {
@@ -56,8 +60,9 @@ function markAsked() {
   })));
   for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) {
     const s = state.get(row.dataset.id), text = row.querySelector('.body, span');
-    row.classList.toggle('asked', !!s && s !== '답 받음');
-    if (s && s !== '요청함') text.dataset.state = s; else delete text.dataset.state;
+    const off = !!picked && dropping.has(row.dataset.id);
+    row.classList.toggle('asked', !!s && s !== '답 받음' && !off);
+    if (s && s !== '요청함' && !off) text.dataset.state = s; else delete text.dataset.state;
   }
 }
 
@@ -334,6 +339,7 @@ function showPick(on) {
   const at = topRow($(on ? 'noteList' : 'pickBox'));
   picked = on ? new Set() : null;
   pickNote = '';
+  dropping = new Set();
   $('pickBox').hidden = !on;
   $('noteList').hidden = on;
   if (on) {
@@ -350,8 +356,13 @@ function showPick(on) {
         drawAsk();
       };
       row.onclick = e => {
-        // 예약·기다리는 중(빛 테두리)인 항목을 누르면 취소
-        if (row.classList.contains('asked') && !check.checked) { e.preventDefault(); return cancelAsk(g, i); }
+        // 예약·기다리는 중(빛 테두리)인 항목을 누르면 취소할 것으로 표시, 다시 누르면 되돌림
+        if (dropping.has(i.id) || (row.classList.contains('asked') && !check.checked)) {
+          e.preventDefault();
+          if (!dropping.delete(i.id)) dropping.add(i.id);
+          pickNote = dropping.size ? '취소는 아래 버튼을 눌러야 반영됩니다.' : '';
+          return drawAsk();
+        }
         // 입력 중이면 초점을 옮기지 않고 고르기만 함 (label 은 누르면 체크 상자로 초점이 감)
         if (document.activeElement !== $('noteText')) return;
         e.preventDefault(); check.checked = !check.checked; check.onchange();
@@ -369,9 +380,9 @@ function showPick(on) {
 function drawAsk() {
   markAsked();
   if (!sync && picked) return showPick(false);
-  $('noteAsk').hidden = !sync;
+  $('noteAsk').hidden = !sync || (!!picked && !picked.size && !dropping.size); // 바뀐 것이 없으면 '취소'만
   $('pickCancel').hidden = !picked;
-  $('noteAsk').textContent = picked ? `보내기 (${picked.size})` : 'Claude에게 요청';
+  $('noteAsk').textContent = !picked ? 'Claude에게 요청' : picked.size ? '보내기' : '저장';
   const last = [...box.msgs].reverse().find(m => m.kind === 'notes' && textOf(m));
   $('askState').hidden = !sync || (!picked && !last);
   $('askState').textContent = picked ? pickNote || '고칠 항목을 눌러 주세요.' : last ? '마지막 요청: ' + stateOf(last) : '';
@@ -382,10 +393,13 @@ $('noteAsk').onclick = async () => {
     return showPick(true);
   }
   const list = openItems().filter(({ i }) => picked.has(i.id));
-  if (!list.length) return say('보낼 항목을 골라 주세요.');
+  const drop = openItems().filter(({ i }) => dropping.has(i.id));
+  if (!list.length && !drop.length) return showPick(false);
   const text = list.map(({ g, i }) => lineOf(g, i)).join('\n');
   showPick(false);
-  await addRequest('notes', text, list.map(({ i }) => i.id));
+  const started = drop.length && await cancelAsks(drop);
+  if (list.length) await addRequest('notes', text, list.map(({ i }) => i.id));
+  if (started) say('기다림을 취소했습니다. 이미 시작된 작업은 멈추지 않을 수 있어요.');
 };
 $('pickCancel').onclick = () => showPick(false);
 
