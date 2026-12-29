@@ -102,7 +102,7 @@ async function githubIcon(rec, input) {
 const label = rec => rec.name.replace(/\.html?$/i, '') || rec.name;
 async function render() {
   await migrateFolders();
-  const all = (await load()).filter(r => !r.terminal); // 숨김 터미널은 홈에 없음
+  const all = (await load()).filter(r => !r.terminal && !r.hidden); // 숨김 터미널·사진 보관함은 홈에 없음
   for (const r of all) if (r.icon === undefined) { r.icon = await findIcon(r.html); await save(r); }
   const q = $('search').value.trim().toLowerCase();
   const tree = folderTree(all, await loadDirs(), false);
@@ -298,7 +298,13 @@ function mount(tab) {
   show();
 }
 
+// 화면에서 가려진 앱에 알려 줌 (사진 보관함처럼 다시 잠가야 하는 앱이 씀)
+function tellHidden(shown) {
+  for (const [id, t] of tabs) if (id !== shown && !t.screen) t.frame.contentWindow?.postMessage({ viewerTab: 'hide' }, '*');
+}
+
 function show() {
+  tellHidden(current);
   for (const [id, t] of tabs) t.frame.classList.toggle('on', id === current);
   drawTabs();
   drawLive();
@@ -343,6 +349,7 @@ async function home(yes) {
   $('panel').hidden = true;
   if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
   const rec = tabs.get(current)?.rec;
+  tellHidden(null);
   $('home').hidden = false;
   $('proxy').blur();
   for (const [id, t] of [...tabs]) if (t.rec.terminal) closeTab(id); // 홈에 오면 터미널은 닫힘
@@ -364,6 +371,27 @@ function run(rec, from) {
   tabs.set(rec.id, tab);
   mount(tab);
 }
+
+// ── 사진 보관함: 홈에는 없고 검색창에 gallery + Enter 로만 열림 ──
+// 올린 사진이 앱 id 에 묶여 저장되므로 id 를 'gallery' 로 고정해 둠
+async function openGallery() {
+  let rec = tabs.get('gallery')?.rec || await req(files('readonly').get('gallery'));
+  if (!rec) {
+    const res = await fetch('photo_box.html');
+    if (!res.ok) throw new Error('photo_box');
+    const html = await res.text();
+    rec = { id: 'gallery', hidden: true, name: '사진 보관함', fileName: 'photo_box.html', source: 'photo_box.html', html, icon: await findIcon(html), store: {} };
+    await save(rec);
+  }
+  run(rec);
+}
+$('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'gallery') return;
+  e.preventDefault();
+  $('search').value = '';
+  render();
+  openGallery().catch(() => say('사진 보관함을 열지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.'));
+});
 
 addEventListener('message', e => {
   const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);

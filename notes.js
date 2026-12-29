@@ -35,6 +35,7 @@ async function openNotes(fileId) {
   // 앱에 속하지 않는 전체 수정사항
   if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: '전체', fileId: null, items: [] });
   const all = (await load()).filter(r => !r.terminal || r.id === fileId);
+  all.push({ id: 'claude', name: 'Claude' }); // 파일은 없지만 뷰어의 Claude 화면도 노트를 남길 수 있게
   for (const rec of all) {
     let g = groups.find(x => x.fileId === rec.id);
     if (!g) { // 같은 이름의 연결 안 된 노트가 있으면 이어 붙임
@@ -209,6 +210,7 @@ $('noteSave').onclick = () => {
 };
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
 $('noteOpen').onclick = async () => {
+  if (group()?.fileId === 'claude') { closeFolder(); openClaude(); return openNotes('claude'); }
   const rec = (await load()).find(r => r.id === group()?.fileId);
   if (!rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
   closeFolder();
@@ -397,9 +399,10 @@ async function restore(f) {
   for (const src of data.files) {
     const old = have.find(r => r.name === src.name);
     const rec = { ...src, store: src.store || {} };
-    if (old) rec.id = old.id; else delete rec.id;
+    if (old) rec.id = old.id; else if (src.id !== 'gallery') delete rec.id;
     // 터미널은 열 때마다 내장 파일로 덮어쓰므로, 백업의 내용이 터미널 권한으로 실행되지 않음
     if (old?.terminal || src.terminal) rec.terminal = true; else delete rec.terminal;
+    if (old?.hidden || src.hidden) rec.hidden = true; else delete rec.hidden;
     await save(rec);
   }
   mergeNotes(data.notes);

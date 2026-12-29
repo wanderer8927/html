@@ -195,7 +195,7 @@ const saveDirsOf = (term, list) => term ? saveTermDirs(list) : saveDirs(list);
 function folderTree(all, dirs, term) {
   const ids = new Set(dirs.map(d => d.id));
   const at = id => id && ids.has(id) ? id : null;
-  const apps = parent => all.filter(r => !r.terminal && !!r.term === term && at(r.folder) === parent);
+  const apps = parent => all.filter(r => !r.terminal && !r.hidden && !!r.term === term && at(r.folder) === parent);
   const subs = (parent, seen = new Set()) => dirs.filter(d => at(d.parent) === parent && !seen.has(d.id)
     && (!d.auto || apps(d.id).length || subs(d.id, new Set([...seen, d.id])).length));
   const items = parent => [...subs(parent).map(dir => ({ dir, name: dir.name, order: dir.order })),
@@ -255,7 +255,7 @@ function dirTile(key, name, items, action) {
 async function drawFolder() {
   if (!opened) return;
   const { term, id } = opened;
-  const all = (await load()).filter(r => !r.terminal);
+  const all = (await load()).filter(r => !r.terminal && !r.hidden);
   const dirs = await dirsOf(term);
   const tree = folderTree(all, dirs, term);
   const dir = dirs.find(d => d.id === id);

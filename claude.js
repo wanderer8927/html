@@ -141,12 +141,13 @@ $('claudeText').addEventListener('blur', fit);
 visualViewport?.addEventListener('resize', fit);
 visualViewport?.addEventListener('scroll', fit);
 // 다른 앱처럼 탭으로 열림. 파일이 아니라 뷰어의 화면이라 앱 목록에는 저장하지 않음
+const CLAUDE_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23a48bff%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%235b45c4%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%27115%27%20fill%3D%27url%28%23g%29%27/%3E%3Cpath%20d%3D%27M256%2076c19%20108%2072%20161%20180%20180-108%2019-161%2072-180%20180-19-108-72-161-180-180%20108-19%20161-72%20180-180z%27%20fill%3D%27%23fff%27/%3E%3C/svg%3E';
 const talking = () => current === 'claude' && !$('view').hidden && $('home').hidden;
 function openClaude() {
   zoom?.cancel();
   home(false);
   current = 'claude';
-  if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Claude', emoji: '✦' }, frame: $('claude'), screen: true });
+  if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Claude', icon: CLAUDE_ICON }, frame: $('claude'), screen: true });
   drawn = '';
   show();
   drawClaude(); grow(); fit(); flush(); fetchReplies();
