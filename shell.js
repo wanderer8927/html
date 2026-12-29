@@ -272,9 +272,9 @@ const toTerm = data => {
   if (!tab?.rec.terminal || $('view').hidden) return $('proxy').blur();
   tab.frame.contentWindow.postMessage({ viewerShell: 1, op: 'key', ...data }, '*');
 };
-const typed = () => toTerm({ value: $('proxy').value, caret: $('proxy').selectionStart });
+const typed = () => toTerm({ value: $('proxy').value, caret: $('proxy').selectionStart, end: $('proxy').selectionEnd });
 $('proxy').addEventListener('input', typed);
-$('proxy').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) typed(); });
+$('proxy').addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || $('proxy').selectionStart !== $('proxy').selectionEnd) typed(); });
 $('proxy').addEventListener('keydown', e => {
   // 한글 자판의 Shift 대문자: Terminal.html 의 입력칸과 같은 처리
   const k = /^Key([A-Z])$/.exec(e.code);
@@ -286,6 +286,7 @@ $('proxy').addEventListener('keydown', e => {
     return;
   }
   if (e.isComposing || !['Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) return;
+  if (e.shiftKey && e.key.startsWith('Arrow')) return; // Shift+↑↓는 지난 명령이 아니라 선택
   e.preventDefault();
   typed();
   toTerm({ key: e.key });
