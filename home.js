@@ -69,6 +69,16 @@ const lineIcon = d => {
   svg.append(path);
   return svg;
 };
+// 앱 파일 안에 적힌 버전 찾기 (meta, VERSION 상수, id="ver", 버전만 적힌 태그 순)
+function appVersion(html = '') {
+  const found = [
+    /<meta\s+name=["']version["']\s+content=["']([^"']{1,20})["']/i,
+    /\b(?:APP_)?VERSION\s*=\s*["'](v?\d+(?:\.\d+)*)["']/,
+    /\bid=["']ver["'][^>]*>\s*(v\d+(?:\.\d+)*)\s*</,
+    />\s*(v\d+(?:\.\d+)*)\s*<\//,
+  ].map(re => html.match(re)).find(Boolean);
+  return found ? found[1].replace(/^(?=\d)/, 'v') : '';
+}
 function menu(rec) {
   const box = $('menu');
   const done = async () => { await save(rec); drawTabs(); await render(); };
@@ -76,6 +86,7 @@ function menu(rec) {
   const page = (title, rows, back) => {
     $('menuTitle').textContent = title;
     $('menuApp').replaceChildren(...(back ? [] : [iconEl(rec)]));
+    $('menuVer').textContent = back ? '' : appVersion(rec.html) || '버전 정보 없음';
     $('menuBack').hidden = !back;
     $('menuBack').onclick = back || null;
     $('menuItems').replaceChildren(...rows.map(([text, fn, more, cls]) => {

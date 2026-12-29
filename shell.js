@@ -163,6 +163,7 @@ function trashBox() {
     const gone = (await loadAll()).filter(r => r.trashed);
     $('menuTitle').textContent = '휴지통';
     $('menuApp').replaceChildren();
+  $('menuVer').textContent = '';
     $('menuBack').hidden = true;
     const rows = gone.map(rec => {
       const b = el('button', 'row-btn', '복구: ' + label(rec));
