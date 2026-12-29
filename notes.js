@@ -12,6 +12,10 @@ const saveNotes = () => req(meta('readwrite').put(groups, 'notes'))
 async function loadNotes() {
   groups = (await req(meta('readonly').get('notes'))) || [];
   sync = (await req(meta('readonly').get('sync'))) || null;
+  // 예전 파일 이름으로 만들어진 노트는 Terminal로 바꿈
+  const old = groups.filter(g => /^(terminal[._ ]?dojo(\.html)?|터미널)$/i.test(g.name));
+  for (const g of old) g.name = 'Terminal';
+  if (old.length) await saveNotes();
   drawSync(); queueSync();
 }
 function renameNotes(rec) {
@@ -53,6 +57,17 @@ function itemRow(g, it) {
   const box = document.createElement('input');
   box.type = 'checkbox'; box.checked = it.done;
   box.onchange = () => { it.done = box.checked; saveNotes(); drawNotes(); };
+  li.classList.toggle('seen', !!it.seen);
+  li.classList.toggle('editing', editing?.id === it.id);
+  // 항목을 누르면 '확인함' 표시 (다시 누르면 해제). 스크롤하다 닿은 것은 빼고 셈
+  li.onpointerdown = e => { press = { x: e.clientX, y: e.clientY, sliding: Date.now() - scrolledAt < 200 }; };
+  li.onclick = e => {
+    if (e.target.closest('button, input')) return;
+    if (!press || press.sliding || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
+    it.seen = !it.seen;
+    li.classList.toggle('seen', it.seen);
+    saveNotes();
+  };
   const body = document.createElement('div');
   body.className = it.done ? 'body done' : 'body';
   body.textContent = it.text;
@@ -73,7 +88,7 @@ function completeItem(g, it) {
   g.items.splice(at, 1);
   saveNotes(); drawNotes();
   const undo = document.createElement('button');
-  undo.textContent = '↩ 되돌리기';
+  undo.textContent = '되돌리기';
   undo.setAttribute('aria-label', '되돌리기: ' + it.text);
   const timer = setTimeout(() => undo.remove(), 5000);
   undo.onclick = () => {
@@ -93,12 +108,14 @@ function drawNotes() {
   const options = inOrder().map(g => option(g.name, g.id, count(g.items)));
   options.unshift(option('모아보기', SUM, count(groups.flatMap(g => g.items))));
   $('noteApp').replaceChildren(...options);
-  const g = group(), sum = groupId === SUM;
-  for (const id of ['noteText', 'noteSave']) { $(id).hidden = sum; $(id).disabled = !g; }
+  if (editing && (editing.groupId !== groupId || !findItem(editing.id))) editing = null;
+  const g = group(), sum = groupId === SUM, plain = sum && !editing; // 모아보기에서는 고칠 때만 입력칸이 보임
+  for (const id of ['noteText', 'noteSave']) { $(id).hidden = plain; $(id).disabled = !g && !editing; }
+  $('noteSave').textContent = editing ? '수정 저장' : '저장';
   $('noteCopy').disabled = !g && !sum;
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
-  $('noteText').value = drafts[groupId] || '';
+  $('noteText').value = editing ? editing.text : drafts[groupId] || '';
   $('noteHide').textContent = hideDone ? '완료 보기' : '완료 숨기기';
   const rows = g ? shownItems(g).map(it => itemRow(g, it))
     : sum ? inOrder().filter(x => shownItems(x).length).flatMap(x => {
@@ -110,36 +127,21 @@ function drawNotes() {
   drawSync();
 }
 
-// 항목 수정 창: 저장 버튼을 눌러야만 저장 (바깥을 눌러도 닫히지 않음)
-let editing = null;
-// 터치키보드를 뺀 '실제로 보이는 영역'에 창을 맞춰 그 가운데에 놓음
-function fitEdit() {
-  const view = window.visualViewport, box = $('editBox');
-  if (!view || !box.open) return;
-  box.style.top = view.offsetTop + 'px';
-  box.style.height = view.height + 'px';
-}
-window.visualViewport?.addEventListener('resize', fitEdit);
-window.visualViewport?.addEventListener('scroll', fitEdit);
+// 항목 수정: 위의 입력칸에 내용을 불러와 고친 뒤 저장
+let editing = null; // { id, groupId: 입력칸을 띄운 노트 }
+let press = null, scrolledAt = 0;
+$('panel').addEventListener('scroll', () => { scrolledAt = Date.now(); }, true);
+const findItem = id => groups.flatMap(g => g.items).find(i => i.id === id);
 function editItem(it) {
-  editing = it;
-  const field = $('editText');
-  field.value = it.text;
-  $('editBox').showModal();
-  fitEdit();
+  if (editing?.id === it.id) { editing = null; return drawNotes(); } // 다시 누르면 취소
+  editing = { id: it.id, text: it.text, groupId };
+  drawNotes();
+  const field = $('noteText');
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
 }
-$('editCancel').onclick = () => $('editBox').close();
-$('editSave').onclick = () => {
-  const text = $('editText').value.trim();
-  if (!text) return;
-  editing.text = text; saveNotes(); drawNotes();
-  $('editBox').close();
-  $('noteText').focus(); // 모아보기에서는 입력칸이 없어 그대로
-};
 // Alt(Option)·Command·Ctrl + Enter 로 저장. (겸용 키보드의 alt 키는 아이패드에서 Command) 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
-for (const [field, button] of [['noteText', 'noteSave'], ['editText', 'editSave']]) {
+for (const [field, button] of [['noteText', 'noteSave']]) {
   $(field).addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !(e.altKey || e.metaKey || e.ctrlKey) || e.repeat) return;
     e.preventDefault();
@@ -150,12 +152,21 @@ for (const [field, button] of [['noteText', 'noteSave'], ['editText', 'editSave'
 $('note').onclick = () => { if ($('panel').hidden) openNotes(current); else $('panel').hidden = true; };
 $('homeNotes').onclick = () => openNotes(null);
 $('noteClose').onclick = () => { $('panel').hidden = true; };
-$('noteApp').onchange = () => { groupId = $('noteApp').value; drawNotes(); };
-$('noteText').oninput = () => { drafts[groupId] = $('noteText').value; };
+$('noteApp').onchange = () => { groupId = $('noteApp').value; editing = null; drawNotes(); };
+$('noteText').oninput = () => {
+  if (editing) editing.text = $('noteText').value;
+  else drafts[groupId] = $('noteText').value;
+};
 $('noteSave').onclick = () => {
   $('noteText').focus(); // 저장한 뒤 바로 다음 노트를 쓸 수 있게
   const text = $('noteText').value.trim();
   if (!text) return;
+  if (editing) {
+    const it = findItem(editing.id);
+    if (it) { it.text = text; it.seen = false; } // 내용이 바뀌면 확인 표시도 풂
+    editing = null;
+    saveNotes(); return drawNotes();
+  }
   group().items.unshift({ id: uid(), text, done: false, at: Date.now() });
   delete drafts[groupId];
   saveNotes(); drawNotes();

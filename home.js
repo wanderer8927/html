@@ -29,7 +29,7 @@ function ask(text, { input, cancel = true, ok = '확인', warn = false } = {}) {
 }
 const say = text => ask(text, { cancel: false });
 // 팝업 바깥 여백을 누르면 닫힘
-for (const box of document.querySelectorAll('dialog:not(#editBox)')) {
+for (const box of document.querySelectorAll('dialog')) {
   let outside = false;
   const isOut = e => e.target === box;
   box.addEventListener('pointerdown', e => { outside = isOut(e); });

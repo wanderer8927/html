@@ -40,10 +40,6 @@ ul{list-style:none;padding:0}
 .row select{flex:1;min-width:0}
 .row strong{flex:1}
 #noteText{height:150px;resize:none;flex:none;overflow-y:auto}
-#editBox[open]{align-items:center;cursor:auto}
-#editBox .sheet{width:min(520px,94vw);max-height:calc(100% - 16px)}
-.editbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-#editText{display:block;width:100%;height:min(260px,32vh);resize:none;overflow-y:auto;line-height:1.5}
 #noteList{flex:1;overflow:auto;margin:0}
 #noteList li{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:12px;padding:10px;margin-bottom:8px}
 #noteList input{width:20px;height:20px;flex:none;margin:0}
@@ -180,10 +176,9 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="undos" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><p class="hint" id="menuVer"></p><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v1.5</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v1.6</p></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div id="wallTabs" class="seg" role="tablist" aria-label="화면 설정"><button role="tab" data-pane="wallPane">배경</button><button role="tab" data-pane="themeRow">테마</button></div><div id="wallPane"><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div><div id="themeRow" class="seg" role="group" aria-label="테마" hidden><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
-<dialog id="editBox"><div class="sheet"><div class="editbar"><button class="sub" id="editCancel">취소</button><strong>내용 수정</strong><button id="editSave">저장</button></div><textarea id="editText" aria-label="내용"></textarea></div></dialog>
 <dialog id="syncBox"><div class="sheet" tabindex="-1" autofocus><div class="title">GitHub로 노트 올리기</div>
   <input id="syncOwner" aria-label="GitHub 사용자 이름" autocapitalize="off" autocorrect="off" spellcheck="false">
   <input id="syncRepo" aria-label="비공개 저장소 이름" autocapitalize="off" autocorrect="off" spellcheck="false">

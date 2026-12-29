@@ -19,7 +19,16 @@ input,select,textarea{border-radius:14px}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 
 /* 노트 완료 되돌리기 */
-#undos button{padding:7px 14px;font-size:13px;font-weight:600;border-radius:999px;background:var(--glass);color:var(--accent);border:1px solid var(--edge);-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 8px 24px #140f3855,inset 0 1px 0 #ffffff26;animation:float-in .28s}
+#undos button{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;padding:11px 18px 13px;font-size:14px;font-weight:700;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 26px #140f3860;animation:float-in .28s}
+#undos button::before{content:"↩";font-size:17px;line-height:1}
+#undos button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:.55;transform-origin:left;animation:undo-left 5s linear forwards}
+@keyframes undo-left{to{transform:scaleX(0)}}
+
+/* 확인한 노트는 연한 초록색, 고치는 중인 노트는 테두리 */
+#noteList li:not(.head){cursor:pointer;transition:background-color .2s}
+#noteList li.seen{background:#d9f5dd;border-color:#9fd8a9;color:#163d20}
+#noteList li.seen button{color:inherit}
+#noteList li.editing{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* 팝업 */
 dialog::backdrop{background:var(--shade);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
@@ -119,9 +128,8 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 /* 폴더 창은 JS로 여는 효과를 주므로 CSS 효과를 겹치지 않음 (겹치면 한 번 튕김) */
 #folderPanel{animation:none}
 #folderNew{display:block;width:auto;margin:0 0 8px;padding:9px 20px;border-radius:999px;font-size:14px;text-align:center}
-#editText{background:var(--row);color:var(--ink);border:1px solid var(--line)}
 .open .ico.folder .ico.folder{display:block;padding:0;background:var(--folder) center/100% 100% no-repeat}
-.livedir .livedir{margin:6px 0 0}
+.livedir .livedir{margin:0}
 
 /* 메뉴: 검색창 옆 + 버튼, 누르면 아래로 목록 */
 .tools{position:relative;z-index:3;align-items:flex-start}
@@ -142,3 +150,11 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #home.pale #dock button:not(#more){color:#39335e}
 #dock:not(.open) button:not(#more){display:none}
 @media(prefers-reduced-motion:reduce){#dock button:not(#more),#dock #more svg{animation:none;transition:none}}
+
+/* 터미널 미리보기의 폴더: 직사각형 카드 */
+#liveList{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+#liveList>ul{flex:1 0 100%}
+#liveList .livedir{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;box-sizing:border-box;min-width:150px;min-height:104px;max-width:100%;margin:0}
+#liveList .livedir>b{flex:1 0 100%}
+#liveList .livedir>ul{flex:1 0 100%;min-width:200px;margin:0}
+#liveList .livedir>ul:empty{display:none}

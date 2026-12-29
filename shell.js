@@ -157,7 +157,7 @@ async function drawLive() {
     const box = el('div', 'livedir');
     const ul = el('ul');
     ul.append(...d.apps.map(a => tile(a, d.id)));
-    const title = el('b', '', d.name + (d.apps.length || d.dirs.length ? '' : ' (비어 있음)'));
+    const title = el('b', '', d.name);
     title.prepend(el('i', 'fico'));
     box.append(title, ...d.dirs.map(boxOf), ul);
     return mark(box, 'f' + d.id, d.name);
@@ -165,7 +165,6 @@ async function drawLive() {
   const boxes = here.dirs.map(boxOf);
   const rootList = el('ul');
   rootList.append(...here.apps.map(a => tile(a, hereId)));
-  if (path.length && !boxes.length && !here.apps.length) boxes.push(el('p', 'hint', '비어 있음'));
   $('liveList').replaceChildren(...boxes, rootList);
   $('liveTrash').textContent = `휴지통 ${trash.length}`;
   seen = now;
@@ -207,20 +206,21 @@ function trashBox() {
   box.showModal();
 }
 
-// ── 열기: 터미널은 뷰어에 내장. 저장소의 terminal_dojo.html을 그대로 씀 ──
+// ── 열기: 터미널은 뷰어에 내장. 저장소의 Terminal.html을 그대로 씀 ──
 async function openTerminal() {
   let html = '';
   try {
-    const res = await fetch('terminal_dojo.html');
+    const res = await fetch('Terminal.html');
     if (res.ok) html = await res.text();
   } catch {}
   // 예전에 직접 올려 숨긴 터미널이 있으면 그 자리를 써서 진행 기록을 이어감
   let rec = (await load()).find(r => r.terminal);
   if (!rec) {
     if (!html) return say('터미널을 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 해 주세요.');
-    rec = { name: '터미널', html, store: {}, terminal: true };
+    rec = { name: 'Terminal', html, store: {}, terminal: true };
     rec.id = await save(rec);
-  } else if (html && rec.html !== html) {
+  } else if (rec.name !== 'Terminal') { rec.name = 'Terminal'; await save(rec); renameNotes(rec); }
+  if (html && rec.html !== html) {
     closeTab(rec.id);
     rec.html = html;
     await save(rec);
