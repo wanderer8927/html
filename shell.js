@@ -1,5 +1,5 @@
 'use strict';
-// ── 숨김 터미널: 검색창에 terminal → 분할 화면, 뷰어의 앱을 폴더·파일처럼 다룸 ──
+// ── 숨김 터미널: 검색창에 terminal + Enter → 분할 화면, 뷰어의 앱을 폴더·파일처럼 다룸 ──
 const loadDirs = async () => (await req(meta('readonly').get('dirs'))) || []; // 터미널에서 다룬 폴더 (비어도 유지)
 const saveDirs = list => req(meta('readwrite').put(list, 'dirs'));
 // 터미널은 홈의 "Terminal" 폴더(rec.term) 안만 다룸. 그 안의 하위 폴더 목록은 따로 저장
@@ -234,8 +234,9 @@ $('split').onclick = () => {
   try { localStorage.setItem('hv-full', full ? '1' : '0'); } catch {}
   drawLive();
 };
-$('search').addEventListener('input', async () => {
-  if ($('search').value.trim().toLowerCase() !== 'terminal') return;
+$('search').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'terminal') return;
+  e.preventDefault();
   $('search').value = '';
   $('proxy').value = '';
   $('proxy').focus(); // 누른 직후에 옮겨야 아이패드에서도 입력이 이어짐

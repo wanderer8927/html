@@ -286,6 +286,7 @@ function build(rec, nonce) {
 
 // 탭의 화면을 (다시) 만들기
 function mount(tab) {
+  if (tab.screen) return fetchReplies(); // Claude 탭은 뷰어의 화면이라 새로 만들지 않음
   tab.nonce = Math.random().toString(36).slice(2);
   const frame = document.createElement('iframe');
   // allow-same-origin을 주지 않아, 연 파일이 뷰어의 목록에 접근할 수 없음
@@ -331,7 +332,8 @@ function closeTab(id) {
   if (!tab) return;
   const ids = [...tabs.keys()];
   const at = ids.indexOf(id);
-  tab.frame.remove();
+  if (tab.screen) tab.frame.classList.remove('on'); // 요소는 남겨 두고 숨기기만
+  else tab.frame.remove();
   tabs.delete(id);
   if (current === id) current = ids[at + 1] ?? ids[at - 1] ?? null;
   show();
@@ -420,7 +422,7 @@ if ('serviceWorker' in navigator) {
 sortable($('tabs'), '.tab', {
   canDrag: () => tabs.size > 1,
   onDrop: els => {
-    const next = els.map(t => Number(t.dataset.id)).map(id => [id, tabs.get(id)]);
+    const next = els.map(el => [...tabs].find(([id]) => String(id) === el.dataset.id));
     tabs.clear(); // 화면(iframe)은 옮기지 않으므로 보던 상태가 유지됨
     for (const [id, t] of next) tabs.set(id, t);
     drawTabs();

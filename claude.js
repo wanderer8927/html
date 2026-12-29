@@ -74,33 +74,84 @@ function bubble(cls, text) {
   const d = document.createElement('div');
   d.className = cls; d.textContent = text; return d;
 }
+const clock = t => new Date(t).toLocaleTimeString('ko', { hour: 'numeric', minute: '2-digit' });
+const dayOf = t => new Date(t).toLocaleDateString('ko', { month: 'long', day: 'numeric', weekday: 'short' });
+// 체크해서 보낸 노트는 "[앱] 내용" 줄을 카드 모양으로
+function mine(m) {
+  if (m.kind !== 'notes') return bubble('me', m.text);
+  const d = bubble('me notes', '');
+  for (const item of m.text.split(/\n(?=- \[)/)) {
+    const [, app, text] = item.match(/^- \[([^\]]*)\] ([\s\S]*)$/) || [0, '', item];
+    const row = bubble('item', '');
+    row.append(bubble('tag', app), bubble('what', text.replace(/\n {2}/g, '\n')));
+    d.append(row);
+  }
+  return d;
+}
+function welcome(text) {
+  const d = bubble('welcome', '');
+  d.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20 12-2 18-8 20-20z"/></svg><strong></strong><span></span>';
+  d.querySelector('strong').textContent = '무엇을 고쳐 드릴까요?';
+  d.querySelector('span').textContent = text;
+  return d;
+}
 function drawClaude() {
   drawAsk();
-  if ($('claude').hidden) return;
+  if (!tabs.has('claude')) return;
+  let day = '';
   const rows = box.msgs.flatMap(m => {
-    const answer = answerFor(m.id);
-    return [bubble('me', m.text), bubble('state', stateOf(m)), ...(answer ? [bubble('reply', answer)] : [])];
+    const answer = answerFor(m.id), out = [];
+    if (dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
+    out.push(mine(m), bubble('state', answer ? clock(m.at) : clock(m.at) + ' · ' + stateOf(m)));
+    if (answer) out.push(bubble('reply', answer));
+    else if (m.sentAt) {
+      const dots = bubble('reply typing', '');
+      dots.innerHTML = '<i></i><i></i><i></i>';
+      dots.setAttribute('aria-label', '답을 기다리는 중');
+      out.push(dots);
+    }
+    return out;
   });
-  if (!sync) rows.push(bubble('state', '먼저 노트의 "GitHub 연결"을 해 주세요.'));
-  else if (!rows.length) rows.push(bubble('state', '고칠 점이나 궁금한 것을 적어 주세요.'));
+  if (!sync) rows.push(welcome('먼저 노트의 "GitHub 연결"을 해 주세요.'));
+  else if (!rows.length) rows.push(welcome('고칠 점이나 궁금한 것을 적어 주세요. 답은 몇 분 걸릴 수 있어요.'));
   const now = rows.map(r => r.className + r.textContent).join('\n');
-  $('claudeSend').disabled = !sync;
+  $('claudeSend').disabled = !sync || !$('claudeText').value.trim();
   if (now === drawn) return;
   drawn = now;
   $('claudeLog').replaceChildren(...rows);
   $('claudeLog').scrollTop = $('claudeLog').scrollHeight;
 }
-function openClaude() {
-  drawn = '';
-  $('claude').hidden = false;
-  $('home').inert = true;
-  drawClaude(); flush(); fetchReplies();
+// 입력칸은 글 길이만큼 늘어남
+function grow() {
+  const t = $('claudeText');
+  t.style.height = 'auto';
+  t.style.height = Math.min(t.scrollHeight, 160) + 'px';
+  $('claudeSend').disabled = !sync || !t.value.trim();
 }
-$('claudeClose').onclick = () => { $('claude').hidden = true; $('home').inert = false; };
+$('claudeText').addEventListener('input', grow);
+// 화면 키보드가 올라오면 입력칸이 가리지 않게 높이를 맞춤
+function fit() {
+  const v = visualViewport;
+  $('claude').style.bottom = v && talking() ? Math.max(0, innerHeight - v.height - v.offsetTop) + 'px' : '';
+}
+visualViewport?.addEventListener('resize', fit);
+visualViewport?.addEventListener('scroll', fit);
+// 다른 앱처럼 탭으로 열림. 파일이 아니라 뷰어의 화면이라 앱 목록에는 저장하지 않음
+const talking = () => current === 'claude' && !$('view').hidden && $('home').hidden;
+function openClaude() {
+  zoom?.cancel();
+  home(false);
+  current = 'claude';
+  if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Claude', emoji: '✦' }, frame: $('claude'), screen: true });
+  drawn = '';
+  show();
+  drawClaude(); grow(); fit(); flush(); fetchReplies();
+}
 $('claudeSend').onclick = () => {
   const text = $('claudeText').value.trim();
   if (!sync || !text) return;
   $('claudeText').value = '';
+  grow();
   $('claudeText').focus();
   addRequest('chat', text);
 };
@@ -109,8 +160,9 @@ $('claudeText').addEventListener('keydown', e => {
   e.preventDefault();
   setTimeout(() => $('claudeSend').click()); // 한글 조합이 끝난 뒤에
 });
-$('search').addEventListener('input', () => {
-  if ($('search').value.trim().toLowerCase() !== 'claude') return;
+$('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'claude') return;
+  e.preventDefault();
   $('search').value = '';
   $('search').blur();
   render();
@@ -167,4 +219,4 @@ const wake = () => { if (!document.hidden) { flush(); if (waiting()) fetchReplie
 addEventListener('online', () => setTimeout(wake, 1000));
 addEventListener('offline', () => drawClaude());
 document.addEventListener('visibilitychange', () => setTimeout(wake, 1000));
-setInterval(() => { if (!document.hidden && (!$('claude').hidden || !$('panel').hidden) && waiting()) fetchReplies(); }, 60000);
+setInterval(() => { if (!document.hidden && (talking() || !$('panel').hidden) && waiting()) fetchReplies(); }, 60000);
