@@ -86,7 +86,7 @@ function menu(rec) {
   const page = (title, rows, back) => {
     $('menuTitle').textContent = title;
     $('menuApp').replaceChildren(...(back ? [] : [iconEl(rec)]));
-    $('menuVer').textContent = back ? '' : appVersion(rec.html) || '버전 정보 없음';
+    $('menuVer').textContent = back ? '' : appVersion(rec.html);
     $('menuBack').hidden = !back;
     $('menuBack').onclick = back || null;
     $('menuItems').replaceChildren(...rows.map(([text, fn, more, cls]) => {
