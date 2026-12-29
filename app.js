@@ -262,7 +262,9 @@ function build(rec, nonce) {
   const script = `<script>(${shim})(${json(rec.store)},${json(nonce)})<\/script>`;
   const doctype = rec.html.match(/^\s*(<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i);
   const at = doctype ? doctype[0].length : 0;
-  return rec.html.slice(0, at) + script + rec.html.slice(at);
+  // 앱 화면에서도 두 번 눌러 확대되지 않게. 앱이 정한 touch-action 이 있으면 그쪽이 우선
+  const style = '<style>:where(html,body,body *){touch-action:manipulation}</style>';
+  return rec.html.slice(0, at) + script + style + rec.html.slice(at);
 }
 
 // 탭의 화면을 (다시) 만들기

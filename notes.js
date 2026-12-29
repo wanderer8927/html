@@ -62,8 +62,29 @@ function itemRow(g, it) {
   };
   li.append(box, body,
     btn('수정', () => editItem(it)),
-    btn('삭제', async () => { if (await ask('이 항목을 삭제할까요?', { ok: '삭제', warn: true })) { g.items = g.items.filter(x => x !== it); saveNotes(); drawNotes(); } }));
+    btn('완료', () => completeItem(g, it)));
   return li;
+}
+
+// 완료: 바로 목록에서 지우고, 5초 동안 왼쪽 위의 되돌리기로 복원할 수 있음
+function completeItem(g, it) {
+  const at = g.items.indexOf(it);
+  if (at < 0) return;
+  g.items.splice(at, 1);
+  saveNotes(); drawNotes();
+  const undo = document.createElement('button');
+  undo.textContent = '↩ 되돌리기';
+  undo.setAttribute('aria-label', '되돌리기: ' + it.text);
+  const timer = setTimeout(() => undo.remove(), 5000);
+  undo.onclick = () => {
+    clearTimeout(timer); undo.remove();
+    // 그 사이에 노트 묶음이 지워졌거나 백업을 불러왔을 수 있어 id로 다시 찾음
+    let now = groups.find(x => x.id === g.id);
+    if (!now) groups.push(now = { ...g, items: [] });
+    if (!now.items.some(x => x.id === it.id)) now.items.splice(at, 0, it);
+    saveNotes(); drawNotes();
+  };
+  $('undos').append(undo);
 }
 
 function drawNotes() {
