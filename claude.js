@@ -28,7 +28,14 @@ function cancelled(m) {
   const ids = m.lines ? Object.keys(m.lines) : m.items;
   return ids ? ids.every(id => isOff(m, id)) : !restOf(m);
 }
-const holds = (m, g, i) => !isOff(m, i.id) && (m.items ? m.items.includes(i.id) : chunks(m.text).includes(lineOf(g, i))); // items 가 없는 것은 v2.06 까지 보낸 요청
+// 보낸 뒤에 고친 항목은 새 항목으로 봄. 앱 이름이 바뀐 것은 무시하고 내용만 비교
+const lineText = line => line.replace(/^- \[[^\]]*\] /, '');
+function sameAsSent(m, g, i) {
+  if (m.items && !m.sentAt) return true; // 아직 안 보낸 요청은 지금 내용으로 보냄
+  const now = lineText(lineOf(g, i)), line = m.lines?.[i.id];
+  return line ? lineText(line) === now : chunks(m.text).some(c => lineText(c) === now);
+}
+const holds = (m, g, i) => !isOff(m, i.id) && (!m.items || m.items.includes(i.id)) && sameAsSent(m, g, i); // items 가 없는 것은 v2.06 까지 보낸 요청
 // 예약·기다림 취소. 이미 보낸 요청은 저장소의 요청 파일에서 그 항목을 지움
 async function cancelAsk(g, i) {
   const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id) && holds(m, g, i));
@@ -38,11 +45,20 @@ async function cancelAsk(g, i) {
   await saveBox();
   drawClaude(); flush();
 }
-// 예약했거나 요청 중(답이 아직 없음)인 노트 항목을 색으로 표시. 목록은 다시 그리지 않고 색만 바꿈
+// 요청한 노트 항목에 상태 표시: 예약 중·요청함(답이 아직 없음, 빛 테두리) / 답 받음. 목록은 다시 그리지 않고 표시만 바꿈
 function markAsked() {
-  const open = box.msgs.filter(m => m.kind === 'notes' && !answerFor(m.id));
-  const asked = new Set(groups.flatMap(g => g.items.filter(i => open.some(m => holds(m, g, i))).map(i => i.id)));
-  for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) row.classList.toggle('asked', asked.has(row.dataset.id));
+  const sent = box.msgs.filter(m => m.kind === 'notes').map(m => [m, !!answerFor(m.id)]);
+  const state = new Map(groups.flatMap(g => g.items.flatMap(i => {
+    const mine = sent.filter(([m]) => holds(m, g, i));
+    if (!mine.length) return [];
+    const open = mine.filter(([, answered]) => !answered);
+    return [[i.id, !open.length ? '답 받음' : open.some(([m]) => m.sentAt) ? '요청함' : '예약 중']];
+  })));
+  for (const row of document.querySelectorAll('#noteList li[data-id], #pickBox label[data-id]')) {
+    const s = state.get(row.dataset.id), text = row.querySelector('.body, span');
+    row.classList.toggle('asked', !!s && s !== '답 받음');
+    if (s) text.dataset.state = s; else delete text.dataset.state;
+  }
 }
 
 // replies.md 에서 그 요청 번호가 제목에 있는 구역만 골라냄
@@ -269,6 +285,7 @@ const talking = () => current === 'claude' && !$('view').hidden && $('home').hid
 function openClaude() {
   zoom?.cancel();
   home(false);
+  localStorage.setItem('claudeOpened', Date.now());
   current = 'claude';
   if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Claude', icon: CLAUDE_ICON }, frame: $('claude'), screen: true });
   drawn = '';
@@ -299,7 +316,22 @@ $('search').addEventListener('keydown', e => {
 
 // ── 수정 노트에서 골라 보내기 ──
 const openItems = () => inOrder().flatMap(g => g.items.filter(i => !i.done).map(i => ({ g, i })));
+// 목록 ↔ 고르기 화면을 오갈 때 보던 항목이 같은 자리에 있게 함
+function topRow(list) {
+  if (!list.getClientRects().length) return null;
+  const top = list.getBoundingClientRect().top;
+  const row = [...list.querySelectorAll('[data-id]')].find(r => r.getBoundingClientRect().bottom > top + 1);
+  return { id: row?.dataset.id, y: row ? row.getBoundingClientRect().top - top : 0, scroll: list.scrollTop };
+}
+function keepRow(list, at) {
+  if (!at) return;
+  const row = [...list.querySelectorAll('[data-id]')].find(r => r.dataset.id === at.id);
+  if (row && at.scroll) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - at.y;
+  else list.scrollTop = at.scroll;
+}
 function showPick(on) {
+  if (!on && !picked) return;
+  const at = topRow($(on ? 'noteList' : 'pickBox'));
   picked = on ? new Set() : null;
   pickNote = '';
   $('pickBox').hidden = !on;
@@ -332,6 +364,7 @@ function showPick(on) {
     }));
   }
   drawAsk();
+  keepRow($(on ? 'pickBox' : 'noteList'), at);
 }
 function drawAsk() {
   markAsked();

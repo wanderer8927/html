@@ -2,7 +2,9 @@
 // ── 수정 노트와 백업 ──
 let groups = []; // { id, name, fileId, items: [{ id, text, done, at }] }
 let groupId = null;
-const ALL = 'all', SUM = 'sum'; // 전체 수정사항 / 모든 노트 모아보기(저장되는 노트가 아님)
+const ALL = 'all', SUM = 'sum'; // 공통 수정사항 / 모든 노트를 보는 '전체'(저장되는 노트가 아님)
+const COMMON = '공통';
+let openedAt = new Map(); // 앱 id → 마지막으로 연 때 (드롭다운 순서)
 const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
@@ -15,7 +17,10 @@ async function loadNotes() {
   // 예전 파일 이름으로 만들어진 노트는 Terminal로 바꿈
   const old = groups.filter(g => /^(terminal[._ ]?dojo(\.html)?|터미널)$/i.test(g.name));
   for (const g of old) g.name = 'Terminal';
-  if (old.length) await saveNotes();
+  // 앱에 속하지 않는 노트의 예전 이름 '전체'를 '공통'으로 바꿈
+  const common = groups.find(g => g.id === ALL && g.name !== COMMON);
+  if (common) common.name = COMMON;
+  if (old.length || common) await saveNotes();
   drawSync(); queueSync();
   await claudeLoad();
 }
@@ -32,10 +37,15 @@ const group = () => groups.find(g => g.id === groupId);
 
 // fileId를 주면 그 앱의 노트를 엶 (없으면 만듦)
 async function openNotes(fileId) {
-  // 앱에 속하지 않는 전체 수정사항
-  if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: '전체', fileId: null, items: [] });
-  const all = (await load()).filter(r => !r.terminal || r.id === fileId);
-  all.push({ id: 'claude', name: 'Claude' }); // 파일은 없지만 뷰어의 Claude 화면도 노트를 남길 수 있게
+  // 앱에 속하지 않는 공통 수정사항
+  if (!groups.some(g => g.id === ALL)) groups.push({ id: ALL, name: COMMON, fileId: null, items: [] });
+  const recs = await load();
+  openedAt = new Map(recs.map(r => [r.id, r.opened || 0]));
+  openedAt.set('claude', Number(localStorage.getItem('claudeOpened')) || 0);
+  openedAt.set('notes', Date.now()); // 지금 쓰고 있는 화면
+  const all = recs.filter(r => !r.terminal || r.id === fileId);
+  // 파일은 없지만 뷰어의 Claude 화면과 수정 노트도 노트를 남길 수 있게
+  all.push({ id: 'claude', name: 'Claude' }, { id: 'notes', name: '수정 노트' });
   for (const rec of all) {
     let g = groups.find(x => x.fileId === rec.id);
     if (!g) { // 같은 이름의 연결 안 된 노트가 있으면 이어 붙임
@@ -145,15 +155,17 @@ function rowsFor(g) {
 function drawNotes() {
   const count = list => list.filter(i => !i.done).length;
   const option = (name, id, n) => new Option(name + (n ? ` (${n})` : ''), id, false, id === groupId);
-  const options = inOrder().map(g => option(g.name, g.id, count(g.items)));
-  options.unshift(option('모아보기', SUM, count(groups.flatMap(g => g.items))));
+  // 드롭다운: 전체 → 공통 → 최근에 연 앱
+  const recent = g => g.id === ALL ? Infinity : openedAt.get(g.fileId) || 0;
+  const options = inOrder().sort((a, b) => recent(b) - recent(a)).map(g => option(g.name, g.id, count(g.items)));
+  options.unshift(option('전체', SUM, count(groups.flatMap(g => g.items))));
   $('noteApp').replaceChildren(...options);
   if (editing && (editing.groupId !== groupId || !findItem(editing.id))) editing = null;
   const g = group(), sum = groupId === SUM, plain = sum && !editing; // 모아보기에서는 고칠 때만 입력칸이 보임
   for (const id of ['noteText', 'noteSave']) { $(id).hidden = plain; $(id).disabled = !g && !editing; }
   $('noteSave').textContent = editing ? '수정 저장' : '저장';
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
-  $('noteOpen').hidden = !g?.fileId; // 앱에 연결된 노트에서만
+  $('noteOpen').hidden = !g?.fileId || g.fileId === 'notes'; // 앱에 연결된 노트에서만
   $('noteText').value = editing ? editing.text : drafts[groupId] || '';
   const every = sum || view() === 'list'; // 목록 화면은 고르는 칸 없이 모든 노트를 보여 줌
   const rows = !every ? (g ? rowsFor(g) : [])
@@ -244,16 +256,6 @@ $('noteDelApp').onclick = async () => {
   if (!await ask(`"${g.name}" 노트 ${g.items.length}개를 삭제할까요?`, { ok: '삭제', warn: true })) return;
   groups = groups.filter(x => x !== g); groupId = ALL; saveNotes(); drawNotes();
 };
-$('noteCopy').onclick = async () => {
-  const text = inOrder().map(g => {
-    const open = g.items.filter(i => !i.done);
-    return open.length ? `[${g.name}] 고칠 점\n` + open.map((i, n) => `${n + 1}. ${i.text}`).join('\n') : '';
-  }).filter(Boolean).join('\n\n');
-  if (!text) return say('남은 항목이 없습니다.');
-  try { await navigator.clipboard.writeText(text); say('복사했습니다.'); }
-  catch { prompt('아래 내용을 복사해 주세요', text); }
-};
-
 // ── GitHub로 올리기 ──
 // 노트는 이 기기가 원본. 인터넷이 될 때 비공개 저장소의 notes.md 로 한 방향으로만 올림
 let sync = null; // { owner, repo, token, sent: { 항목 id: 내용 }, at } — 백업에는 넣지 않음
@@ -378,8 +380,9 @@ $('import').onclick = () => { $('backupBox').close(); pick($('importPicker'), re
 // 수정노트(fix_note) 백업과 뷰어 백업을 모두 읽음. 지금 있는 내용은 지우지 않고 합침
 function mergeNotes(list) {
   for (const src of list) {
-    let g = groups.find(x => x.name === src.name);
-    if (!g) groups.push(g = { id: uid(), name: src.name, fileId: null, items: [] });
+    const name = src.name === '전체' ? COMMON : src.name; // 예전 백업
+    let g = groups.find(x => x.name === name);
+    if (!g) groups.push(g = { id: uid(), name, fileId: null, items: [] });
     for (const it of src.items) {
       if (!g.items.some(x => x.id === it.id)) g.items.push({ id: String(it.id), text: String(it.text), done: !!it.done, at: Number(it.at) || Date.now() });
     }

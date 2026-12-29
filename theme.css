@@ -214,3 +214,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 
 /* 앱에 키 입력을 넘겨주는 보이지 않는 입력란 (화면 키보드는 뜨지 않음) */
 #keys{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;caret-color:transparent;font-size:16px}
+#noteSync{padding-top:3px;padding-bottom:3px}
+/* 요청한 항목의 상태 표시 */
+#noteList .body[data-state]::after,#pickBox span[data-state]::after{content:attr(data-state);display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;border:1px solid var(--accent);color:var(--accent);font-size:11px;line-height:15px;font-weight:700;text-decoration:none;white-space:nowrap;vertical-align:1px}
+#noteList .body[data-state="답 받음"]::after,#pickBox span[data-state="답 받음"]::after{content:'✓ 답 받음';background:var(--accent);color:var(--card)}
