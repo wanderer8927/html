@@ -177,8 +177,16 @@ function undoRow(entry) {
   const b = document.createElement('button');
   b.className = 'sub'; b.textContent = '되돌리기';
   b.setAttribute('aria-label', '되돌리기: ' + entry.item.text);
-  b.onclick = () => undoDone(entry);
   li.append(body, b);
+  // 줄 어디를 눌러도 되돌림. 잡고 스크롤하거나 흐르는 목록을 멈추는 터치는 제외
+  let p = null;
+  li.onpointerdown = e => { p = e.button ? null : { x: e.clientX, y: e.clientY, at: Date.now(), sliding: Date.now() - scrolledAt < 200 }; };
+  li.onpointercancel = () => { p = null; };
+  li.onpointerup = e => {
+    const q = p; p = null;
+    if (q && !q.sliding && scrolledAt < q.at && Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) undoDone(entry);
+  };
+  b.onclick = e => { if (!e.detail) undoDone(entry); }; // 키보드로 누른 경우 (터치·마우스는 위에서)
   return li;
 }
 const rowsFor = g => lineUp(g).map(l => l.q ? undoRow(l.q) : itemRow(g, l.it));
