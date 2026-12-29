@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- version: 1.8 -->
+<!-- version: 1.9 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -74,7 +74,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.8</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.9</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -566,7 +566,6 @@ async function start(){
   const s=songId(),btn=$('start');btn.disabled=true;btn.textContent='곡 준비 중…';
   try{
     const buf=await loadSong(s,p=>btn.textContent=`박자 분석 중… ${Math.round(p*100)}%`);
-    sprites.clear();
     const notes=chartOf(s,cfg.diff).map(n=>({...n}));
     let total=0;
     for(const n of notes){
@@ -601,7 +600,7 @@ async function openSync(){
   const s=songId(),btn=$('syncOpen');btn.textContent='곡 준비 중…';
   try{
     const buf=await loadSong(s,p=>btn.textContent=`박자 분석 중… ${Math.round(p*100)}%`);
-    sprites.clear();clickOn=false;
+    clickOn=false;
     const notes=beatNotes(s);
     $('syncName').textContent=s.name+' · 곡별 싱크';
     run({calib:true,song:s,buf,notes,beat:-1,taps:[],fx:[],pointers:new Map(),paused:false,ended:false,pos:0,auto:false});
@@ -810,30 +809,15 @@ function finish(){
 /* ---------- 그리기 ---------- */
 const stars=Array.from({length:90},(_,i)=>{const r=rng(i+3);return [r(),r(),r()*1.6+.4,r()*6]});
 function quad(x,w,s1,s2){g.beginPath();g.moveTo(sx(x,s1),sy(s1));g.lineTo(sx(x+w,s1),sy(s1));g.lineTo(sx(x+w,s2),sy(s2));g.lineTo(sx(x,s2),sy(s2));g.closePath()}
-const TILE={tap:['#a5f3fc','#06b6d4','#0e7490'],crit:['#fef9c3','#facc15','#b45309'],flick:['#fecdd3','#f43f5e','#9f1239'],hold:['#bbf7d0','#22c55e','#15803d']};
-const sprites=new Map(),SH=64,PAD=24;
-function sprite(kind,w){
-  const key=kind+w;if(sprites.has(key))return sprites.get(key);
-  const c=document.createElement('canvas'),bw=Math.round(SH*(w-.16)/.62);c.width=bw+PAD*2;c.height=SH+PAD*2;
-  const q=c.getContext('2d'),[light,main,dark]=TILE[kind],body=(x,y,w,h,r)=>{q.beginPath();q.roundRect(x,y,w,h,r)};
-  q.shadowColor=main;q.shadowBlur=22;q.fillStyle=main;body(PAD,PAD,bw,SH,20);q.fill();q.shadowBlur=0;
-  const gr=q.createLinearGradient(0,PAD,0,PAD+SH);gr.addColorStop(0,light);gr.addColorStop(.45,main);gr.addColorStop(1,dark);
-  q.fillStyle=gr;body(PAD,PAD,bw,SH,20);q.fill();
-  q.strokeStyle='#ffffffcc';q.lineWidth=3;body(PAD+1.5,PAD+1.5,bw-3,SH-3,19);q.stroke();
-  q.fillStyle='#ffffffee';body(PAD+30,PAD+SH*.34,Math.max(8,bw-60),SH*.2,7);q.fill();
-  // 양 끝의 밝은 손잡이
-  q.fillStyle='#fff';for(const x of [PAD+7,PAD+bw-19]){body(x,PAD+10,12,SH-20,6);q.fill()}
-  if(kind==='crit'){q.fillStyle='#fff';for(const [x,y,r] of [[.2,.3,7],[.72,.72,5],[.86,.28,6]]){const X=PAD+bw*x,Y=PAD+SH*y;
-    q.beginPath();q.moveTo(X,Y-r*1.6);q.quadraticCurveTo(X,Y,X+r*1.6,Y);q.quadraticCurveTo(X,Y,X,Y+r*1.6);q.quadraticCurveTo(X,Y,X-r*1.6,Y);q.quadraticCurveTo(X,Y,X,Y-r*1.6);q.fill()}}
-  const o={c,bw};sprites.set(key,o);return o;
-}
+const TILE={tap:'#06b6d4',crit:'#eab308',flick:'#f43f5e',hold:'#22c55e'};
 function bar(x,w,z,kind,type){
-  const s=persp(z),y=sy(s),x1=sx(x+.08,s),x2=sx(x+w-.08,s),h=Math.max(4,laneW()*.62*s),sp=sprite(kind,w),k=h/SH,kx=(x2-x1)/sp.bw;
-  g.drawImage(sp.c,x1-PAD*kx,y-h/2-PAD*k,(x2-x1)+PAD*2*kx,h+PAD*2*k);
+  const s=persp(z),y=sy(s),x1=sx(x+.08,s),x2=sx(x+w-.08,s),h=Math.max(4,laneW()*.62*s);
+  g.fillStyle=TILE[kind];g.beginPath();g.roundRect(x1,y-h/2,x2-x1,h,h/2);g.fill();
+  g.fillStyle='#ffffffd0';g.beginPath();g.roundRect(x1+h*.4,y-h*.22,Math.max(0,x2-x1-h*.8),h*.3,h*.15);g.fill();
   if(type==='flick'){
     const cx=(x1+x2)/2,a=h*1.1,bob=(performance.now()/300%1)*h*.4;
-    g.fillStyle='#ffe4e6';g.strokeStyle='#f43f5e';g.lineWidth=Math.max(1,h*.1);
-    for(let i=0;i<2;i++){const yy=y-h*.8-i*h*.7-bob;g.beginPath();g.moveTo(cx-a,yy);g.lineTo(cx,yy-h*.8);g.lineTo(cx+a,yy);g.lineTo(cx,yy-h*.35);g.closePath();g.fill();g.stroke()}
+    g.fillStyle='#fecdd3';
+    for(let i=0;i<2;i++){const yy=y-h*.8-i*h*.7-bob;g.beginPath();g.moveTo(cx-a,yy);g.lineTo(cx,yy-h*.8);g.lineTo(cx+a,yy);g.lineTo(cx,yy-h*.35);g.fill()}
   }
 }
 function draw(t){
