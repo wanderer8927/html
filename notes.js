@@ -296,7 +296,7 @@ function pending() {
 let backTo = ''; // 목록에서 '수정'을 눌러 쓰기로 왔으면 끝난 뒤 돌아감
 const view = () => $('panel').dataset.view;
 function setView(name) {
-  if (name !== 'list' && picked) showPick(false);
+  if (name !== 'list' && picked) showPick(false, false);
   if (name !== 'write') editing = null;
   else if (groupId === SUM && !editing) groupId = ALL; // 모아보기에는 입력칸이 없음
   $('panel').dataset.view = name;

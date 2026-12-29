@@ -413,8 +413,22 @@ function keepRow(list, at) {
   if (row && at.scroll) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - at.y;
   else list.scrollTop = at.scroll;
 }
-function showPick(on) {
+// 두 화면은 줄 높이와 간격이 조금 달라, 바뀔 때 항목이 새 자리로 미끄러지게 함
+const spots = list => new Map([...list.children].map(r => [r.dataset.id || r.textContent, r]));
+function glide(list, from) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ease = { duration: 260, easing: 'cubic-bezier(.22,.9,.3,1)' };
+  for (const [key, row] of spots(list)) {
+    const now = row.getBoundingClientRect(), dy = from.has(key) ? from.get(key) - now.top : 0;
+    if (dy) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], ease);
+  }
+  list.animate([{ opacity: .4 }, { opacity: 1 }], ease);
+}
+function showPick(on, move = true) {
   if (!on && !picked) return;
+  const old = $(on ? 'noteList' : 'pickBox'), next = $(on ? 'pickBox' : 'noteList');
+  const shown = move && old.getClientRects().length; // 다른 화면으로 나가면서 닫을 때는 움직이지 않음
+  const from = new Map([...spots(old)].map(([key, r]) => [key, r.getBoundingClientRect().top]));
   const at = topRow($(on ? 'noteList' : 'pickBox'));
   picked = on ? new Set() : null;
   pickNote = '';
@@ -454,7 +468,8 @@ function showPick(on) {
     }));
   }
   drawAsk();
-  keepRow($(on ? 'pickBox' : 'noteList'), at);
+  keepRow(next, at);
+  if (shown) glide(next, from);
 }
 function drawAsk() {
   markAsked();
