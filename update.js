@@ -11,6 +11,13 @@ const catalog = async () => JSON.parse(await fresh('apps.json')).filter(a => /^[
 const same = (a, b) => a.replace(/^\uFEFF|\r/g, '') === b.replace(/^\uFEFF|\r/g, '');
 // 버전 표기: 소수점 뒤는 두 자리 (예전 표기 v1.9 = v1.09)
 const pad = v => v && v.replace(/\.(\d)(?!\d)/, '.0$1');
+// 앱마다 다시 매긴 번호 (예전 번호로 저장돼 있어도 새 번호를 '이전 버전'으로 보지 않게)
+const renumber = (file, v) => {
+  let m;
+  if (file === 'line_drop.html' && (m = /^v([3-7])(\.00)?$/.exec(v))) return `v1.0${m[1] - 1}`;
+  if (/^(geometry_run|starlight_dash)\.html$/.test(file) && (m = /^v2\.0?([0-4])$/.exec(v))) return `v1.1${m[1]}`;
+  return pad(v);
+};
 const older = (next, now) => next && now && next.localeCompare(now, 'en', { numeric: true }) < 0;
 
 let updating = null, checkedAt = 0;
@@ -34,7 +41,7 @@ async function checkApps() {
     const linked = all.filter(r => !r.terminal && (r.source === app.file || (r.source === undefined &&
       (r.fileName === app.file || r.name === app.file || (app.title && titleOf(r.html) === app.title)))));
     for (const rec of linked) {
-      const was = pad(appVersion(rec.html)), now = pad(appVersion(app.html));
+      const was = renumber(app.file, appVersion(rec.html)), now = renumber(app.file, appVersion(app.html));
       const change = !same(rec.html, app.html) && !older(now, was);
       if (!change && rec.source === app.file) continue;
       rec.source = app.file;
