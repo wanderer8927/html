@@ -21,7 +21,7 @@ input,select,textarea{border-radius:14px}
 
 /* 확인한 노트는 화면 테마의 색(수정 노트의 글자·버튼 색)을 옅게 깔아 표시. 바로 바뀜 */
 #noteList li:not(.head){cursor:pointer;padding:9px 10px 9px 13px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#noteList li.seen,#pickBox label.seen{background:color-mix(in srgb,var(--accent) 21%,var(--card));border-color:color-mix(in srgb,var(--accent) 43%,transparent)}
+#noteList li.seen,#pickBox label.seen{background:color-mix(in srgb,var(--accent) 21%,var(--card))}
 /* 완료한 자리에 남는 되돌리기 줄: 다른 항목과 같은 높이·글자 크기 */
 #noteList li.undo{background:none;border:1px dashed var(--accent);box-shadow:none;cursor:default}
 #noteList li.undo .body{color:var(--accent)}
