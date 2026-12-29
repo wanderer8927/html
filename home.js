@@ -628,46 +628,17 @@ const homeIcon = rec => rec && $('list')
 init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
 
 // ── 잠금 화면 ── 화면을 가리는 용도 (저장된 데이터를 암호화하지는 않음)
-const LOCK = '1211b78610929c31e748981c4df7adba9b068e63fd887ec1a3b1af46c2dba1c1';
+// 검은 바탕을 3번 누르고 0.7초 동안 그대로 두면 열림 (4번 이상은 안 열림)
 const unlock = () => {
-  $('code').value = '';
-  $('code').blur();
   $('lock').hidden = true;
   $('home').inert = false;
 };
-// 암호 대신: 검은 바탕을 3번 누르고 0.7초 동안 그대로 두면 열림 (4번 이상은 안 열림)
-let taps = 0, tapTimer = 0, keyTimer = 0;
-// 입력란은 손가락이 직접 닿지 않음(pointer-events:none). 누른다고 커서가 빠지지도 않게 함
-$('lock').addEventListener('mousedown', e => e.preventDefault());
-$('lock').addEventListener('pointerdown', () => { clearTimeout(tapTimer); clearTimeout(keyTimer); });
+let taps = 0, tapTimer = 0;
+$('lock').addEventListener('pointerdown', () => clearTimeout(tapTimer));
 $('lock').addEventListener('pointerup', e => {
   if (!e.isPrimary) return;
   clearTimeout(tapTimer);
   taps++;
-  // 아이패드는 누른 뒤 1초 안의 focus 에만 키보드를 띄움. 이미 커서가 있으면 뺐다가 다시 둬야 올라옴
-  if (taps === 1) keyTimer = setTimeout(() => { if (!$('lock').hidden) { $('code').blur(); $('code').focus({ preventScroll: true }); } }, 500);
   tapTimer = setTimeout(() => { const n = taps; taps = 0; if (n === 3) unlock(); }, 700);
 });
-$('lock').addEventListener('pointercancel', () => { taps = 0; clearTimeout(keyTimer); });
-$('lock').onsubmit = async e => {
-  e.preventDefault();
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('code').value));
-  $('code').value = '';
-  if ([...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('') !== LOCK) return;
-  unlock();
-};
-// 입력란을 누르지 않아도 하드웨어 키보드로 바로 입력
-// 아이패드는 커서가 없으면 키 입력을 안 줄 수 있어, 열릴 때와 돌아올 때 숨은 입력란에 커서를 둠
-const focusCode = () => { if (!$('lock').hidden) $('code').focus({ preventScroll: true }); };
-focusCode();
-for (const t of [100, 500, 1500]) setTimeout(focusCode, t);
-for (const n of ['load', 'pageshow', 'focus']) addEventListener(n, focusCode);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) focusCode(); });
-addEventListener('keydown', e => {
-  if ($('lock').hidden || e.target === $('code') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === 'Enter') $('lock').requestSubmit();
-  else if (e.key === 'Backspace') $('code').value = $('code').value.slice(0, -1);
-  else if (e.key.length === 1) $('code').value += e.key;
-  else return;
-  e.preventDefault();
-});
+$('lock').addEventListener('pointercancel', () => { taps = 0; });
