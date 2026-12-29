@@ -58,8 +58,9 @@ function itemRow(g, it) {
   li.classList.toggle('editing', editing?.id === it.id);
   // 항목을 누르면 '확인함' 표시 (다시 누르면 해제). 스크롤하다 닿은 것은 빼고 셈
   li.onpointerdown = e => { press = { x: e.clientX, y: e.clientY, sliding: Date.now() - scrolledAt < 200 }; };
-  li.onclick = e => {
-    if (e.target.closest('button')) return;
+  // click 대신 pointerup: 빠르게 두 번 누를 때 확대 방지 코드가 두 번째 click 을 막아도 바로 바뀜
+  li.onpointerup = e => {
+    if (e.button || e.target.closest('button')) return;
     if (!press || press.sliding || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return;
     it.seen = !it.seen;
     li.classList.toggle('seen', it.seen);
