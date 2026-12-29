@@ -119,7 +119,11 @@ addEventListener('message', async e => {
 
 // ── 분할 화면의 미리보기 ──
 let seen = null;
+<<<<<<< Updated upstream
 let full = true; // 터미널 전체화면 여부. 터미널을 실행할 때마다 전체화면으로 시작
+=======
+let full = true; // 터미널 전체화면 여부. 터미널을 새로 열 때마다 전체화면으로 시작
+>>>>>>> Stashed changes
 let liveAt = []; // 터미널이 지금 들어가 있는 폴더 이름 경로
 let liveShown = '';
 async function drawLive() {
