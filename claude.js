@@ -108,7 +108,7 @@ const stateOf = m => answerFor(m.id) ? '답 도착'
 
 async function addRequest(kind, text, items) {
   box.msgs.push({ id: 'ask-' + stamp(), kind, text, items, at: Date.now() });
-  box.msgs = box.msgs.slice(-100);
+  box.msgs = box.msgs.slice(-2000); // 지난 기록은 record 화면에서 봄
   askError = '';
   await saveBox();
   drawClaude(); flush();
@@ -211,13 +211,18 @@ const whenText = t => `${dayOf(t)} ${clock(t)}`;
 // 요청 번호는 보낸 시각(UTC): ask-YYYYMMDDhhmmssmmm
 const sentTime = id => Date.parse(id.replace(/^ask-(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4:$5:$6Z')) || 0;
 let answersDrawn = '';
-function drawAnswers() {
+const RECENT = 10; // 수정 노트의 답변 화면에 띄우는 수. 나머지는 record 화면에서 봄
+// 요청 기록(최신순). 이 기기에 요청 내용이 남아 있지 않은 답(다른 기기에서 보낸 것 등)도 넣음
+function history(keep) {
   const mineIds = new Set(box.msgs.map(m => m.id));
   // 이 기기에 요청 내용이 남아 있지 않은 답(다른 기기에서 보낸 것 등)
   const others = [...new Set(box.replies.match(/^## .*$/gm)?.map(h => h.match(/ask-\d+/)?.[0]).filter(Boolean))]
-    .filter(id => !mineIds.has(id) && isFix(id)).map(id => ({ id, at: sentTime(id) }));
-  const list = [...box.msgs.filter(m => textOf(m) && inNotes(m)), ...others].sort((a, b) => b.at - a.at);
-  const now = JSON.stringify(list.map(m => [m.id, m.text ? textOf(m) : '', answerFor(m.id) || stateOf(m)]));
+    .filter(id => !mineIds.has(id) && keep({ id })).map(id => ({ id, at: sentTime(id) }));
+  return [...box.msgs.filter(m => textOf(m) && keep(m)), ...others].sort((a, b) => b.at - a.at);
+}
+function drawAnswers() {
+  const all = history(inNotes), list = all.slice(0, RECENT);
+  const now = JSON.stringify([all.length, list.map(m => [m.id, m.text ? textOf(m) : '', answerFor(m.id) || stateOf(m)])]);
   if (now === answersDrawn) return;
   answersDrawn = now;
   const label = (name, time) => { const d = bubble('label', ''); d.append(Object.assign(document.createElement('b'), { textContent: name }), bubble('', time)); return d; };
@@ -238,11 +243,54 @@ function drawAnswers() {
     card.append(reply);
     return card;
   }));
+  if (all.length > list.length) {
+    const more = Object.assign(document.createElement('button'), { className: 'sub more', textContent: '전체 기록 보기' });
+    more.onclick = () => { $('panel').hidden = true; closeFolder(); openRecord(); };
+    $('replyBox').append(more);
+  }
   if (!list.length) $('replyBox').append(bubble('empty', sync ? '아직 보낸 요청이 없어요.' : '"쓰기" 화면에서 GitHub를 연결해 주세요.'));
 }
+// ── record 화면: 지금까지의 요청과 답을 모두 보여 줌 (검색창에 record + Enter) ──
+let recordDrawn = '';
+function drawRecord() {
+  if (!tabs.has('record')) return;
+  let day = '';
+  const rows = history(() => true).reverse().flatMap(m => {
+    const answer = answerFor(m.id), t = answer && answeredAt(m.id), out = [];
+    if (m.at && dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
+    out.push(m.text ? mine(m) : bubble('me', '이 기기에 요청 내용이 남아 있지 않아요.'));
+    out.push(bubble('state', `요청 ${m.at ? whenText(m.at) : '시각 모름'}${answer ? '' : ' · ' + stateOf(m)}`));
+    if (answer) out.push(bubble('reply', answer.replace(/\*\*|`/g, '')), bubble('when', `답변 ${t ? whenText(t) : '시각 모름'}`));
+    return out;
+  });
+  if (!rows.length) rows.push(bubble('day', '아직 기록이 없어요.'));
+  const now = rows.map(r => r.className + r.textContent).join('\n');
+  if (now === recordDrawn) return;
+  recordDrawn = now;
+  $('recordLog').replaceChildren(...rows);
+  $('recordLog').scrollTop = $('recordLog').scrollHeight;
+}
+function openRecord() {
+  zoom?.cancel();
+  home(false);
+  current = 'record';
+  if (!tabs.has(current)) tabs.set(current, { rec: { id: current, name: 'Record', icon: CLAUDE_ICON }, frame: $('record'), screen: true });
+  recordDrawn = '';
+  show();
+  drawRecord(); fetchReplies();
+}
+$('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || searched() !== 'record') return;
+  e.preventDefault();
+  $('search').value = '';
+  $('search').blur();
+  render();
+  openRecord();
+});
 function drawClaude() {
   drawAsk();
   drawAnswers();
+  drawRecord();
   if (!tabs.has('claude')) return;
   let day = '';
   const rows = box.msgs.filter(m => m.kind !== 'notes' && textOf(m)).flatMap(m => {
@@ -421,4 +469,4 @@ const wake = () => { if (!document.hidden) { flush(); if (waiting()) fetchReplie
 addEventListener('online', () => setTimeout(wake, 1000));
 addEventListener('offline', () => drawClaude());
 document.addEventListener('visibilitychange', () => setTimeout(wake, 1000));
-setInterval(() => { if (!document.hidden && (talking() || !$('panel').hidden) && waiting()) fetchReplies(); }, 60000);
+setInterval(() => { if (!document.hidden && (talking() || current === 'record' || !$('panel').hidden) && waiting()) fetchReplies(); }, 60000);

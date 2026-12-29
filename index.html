@@ -196,6 +196,9 @@ dialog .row-btn.del{color:#ff8a80}
 <section id="view" hidden>
   <div class="bar"><button class="sub" id="back" aria-label="목록">☰</button><div id="tabs"></div><button class="sub" id="split" hidden></button><button class="sub" id="note" aria-label="수정 노트"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></button><button class="sub" id="reload" aria-label="새로고침">↻</button></div>
   <div id="body"><div id="stage">
+<section id="record" aria-label="답변 기록">
+  <div id="recordLog"></div>
+</section>
 <section id="claude" aria-label="Claude">
   <div id="claudeLog" aria-live="polite"></div>
   <form id="composer" onsubmit="return false"><textarea id="claudeText" rows="1" placeholder="Claude에게 보내기" aria-label="Claude에게 보낼 글"></textarea><button id="claudeSend" type="button" aria-label="보내기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form>
@@ -221,7 +224,7 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><p class="hint" id="menuVer"></p><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer">v2.38</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer">v2.39</p></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div id="wallTabs" class="seg" role="tablist" aria-label="화면 설정"><button role="tab" data-pane="wallPane">배경</button><button role="tab" data-pane="themeRow">테마</button></div><div id="wallPane"><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div><div id="themeRow" class="seg" role="group" aria-label="테마" hidden><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <dialog id="syncBox"><div class="sheet" tabindex="-1" autofocus><div class="title">GitHub로 노트 올리기</div>

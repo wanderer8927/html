@@ -170,27 +170,27 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #liveList .livedir>ul:empty{display:none}
 
 /* Claude 대화 화면: 배경화면이 은은하게 비치는 유리 */
-#claude{position:absolute;inset:0;display:flex;flex-direction:column;color:var(--ink);background:radial-gradient(120% 60% at 100% 0,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(90% 50% at 0 100%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--bg);padding:0 max(16px,calc(50% - 340px)) calc(12px + env(safe-area-inset-bottom))}
-#claude:not(.on){display:none}
+#claude,#record{position:absolute;inset:0;display:flex;flex-direction:column;color:var(--ink);background:radial-gradient(120% 60% at 100% 0,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%),radial-gradient(90% 50% at 0 100%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--bg);padding:0 max(16px,calc(50% - 340px)) calc(12px + env(safe-area-inset-bottom))}
+#claude:not(.on),#record:not(.on){display:none}
 #claude button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#claudeLog{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;margin-right:-14px;padding:8px 14px 16px 0;-webkit-user-select:text;user-select:text}
-#claudeLog>div{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-#claudeLog .day{align-self:center;font-size:12px;color:var(--soft);margin:14px 0 8px}
-#claudeLog .me{align-self:flex-end;max-width:78%;padding:10px 16px;border-radius:22px 22px 6px 22px;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px #140f3830}
-#claudeLog .me.notes{display:flex;flex-direction:column;gap:8px;white-space:normal}
-#claudeLog .item{display:flex;gap:8px;align-items:flex-start}
-#claudeLog .tag{flex:none;font-size:11px;line-height:18px;margin-top:3.75px;font-weight:600;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
-#claudeLog .what{white-space:pre-wrap}
-#claudeLog .state{align-self:flex-end;font-size:11px;color:var(--soft);padding:0 6px;margin-bottom:8px}
-#claudeLog .reply{align-self:flex-start;max-width:86%;padding:12px 16px;margin-bottom:14px;border-radius:22px 22px 22px 6px;background:var(--card);border:1px solid var(--edge);box-shadow:0 8px 22px #140f3820}
-#claudeLog .reply:has(+.when){margin-bottom:2px}
-#claudeLog .when{align-self:flex-start;font-size:11px;color:var(--soft);padding:0 6px;margin-bottom:14px}
-#claudeLog .typing{display:flex;gap:5px;padding:16px}
+#claudeLog,#recordLog{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:4px;margin-right:-14px;padding:8px 14px 16px 0;-webkit-user-select:text;user-select:text}
+#claudeLog>div,#recordLog>div{flex:none;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+#claudeLog .day,#recordLog .day{align-self:center;font-size:12px;color:var(--soft);margin:14px 0 8px}
+#claudeLog .me,#recordLog .me{align-self:flex-end;max-width:78%;padding:10px 16px;border-radius:22px 22px 6px 22px;background:var(--accent);color:var(--accent-ink);box-shadow:0 8px 22px #140f3830}
+#claudeLog .me.notes,#recordLog .me.notes{display:flex;flex-direction:column;gap:8px;white-space:normal}
+#claudeLog .item,#recordLog .item{display:flex;gap:8px;align-items:flex-start}
+#claudeLog .tag,#recordLog .tag{flex:none;font-size:11px;line-height:18px;margin-top:3.75px;font-weight:600;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--accent-ink) 14%,transparent)}
+#claudeLog .what,#recordLog .what{white-space:pre-wrap}
+#claudeLog .state,#recordLog .state{align-self:flex-end;font-size:11px;color:var(--soft);padding:0 6px;margin-bottom:8px}
+#claudeLog .reply,#recordLog .reply{align-self:flex-start;max-width:86%;padding:12px 16px;margin-bottom:14px;border-radius:22px 22px 22px 6px;background:var(--card);border:1px solid var(--edge);box-shadow:0 8px 22px #140f3820}
+#claudeLog .reply:has(+.when),#recordLog .reply:has(+.when){margin-bottom:2px}
+#claudeLog .when,#recordLog .when{align-self:flex-start;font-size:11px;color:var(--soft);padding:0 6px;margin-bottom:14px}
+#claudeLog .typing,#recordLog .typing{display:flex;gap:5px;padding:16px}
 .typing i{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:blink 1.2s infinite}
 .typing i:nth-child(2){animation-delay:.2s}
 .typing i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
-#claudeLog .welcome{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;white-space:normal}
+#claudeLog .welcome,#recordLog .welcome{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;white-space:normal}
 .welcome svg{width:52px;height:52px;fill:var(--accent)}
 .welcome strong{font-size:22px}
 .welcome span{font-size:14px;color:var(--soft);max-width:280px}
@@ -211,7 +211,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #replyBox .answer{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #replyBox .tag{display:inline-block;font-size:12px;color:var(--accent);margin-right:6px}
 #replyBox .empty{color:var(--soft);text-align:center;padding:24px 0}
-#claudeLog button.moved{align-self:flex-start;background:none;border:1px solid var(--line);border-radius:14px;color:var(--accent);font-size:13px;padding:8px 14px;margin-bottom:14px}
+#claudeLog button.moved,#recordLog button.moved{align-self:flex-start;background:none;border:1px solid var(--line);border-radius:14px;color:var(--accent);font-size:13px;padding:8px 14px;margin-bottom:14px}
 
 /* 앱에 키 입력을 넘겨주는 보이지 않는 입력란 (화면 키보드는 뜨지 않음) */
 #keys{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;caret-color:transparent;font-size:16px}
@@ -226,3 +226,4 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #askState{margin:-2px 0 -4px}
 /* 목록을 스크롤해도 위의 요청 버튼·상태 줄에 붙지 않게, 잘리는 선을 아래로 내림 */
 #panel[data-view=list] #noteList,#pickBox{margin-top:4px;padding-top:0}
+#replyBox button.more{display:block;width:100%;font-size:13px}
