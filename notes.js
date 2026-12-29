@@ -73,7 +73,7 @@ function itemRow(g, it) {
   li.dataset.id = it.id;
   li.classList.toggle('seen', !!it.seen);
   li.classList.toggle('editing', editing?.id === it.id);
-  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.5초 안에 두 번 누르면 완료, 꾹 누르면 바로 수정.
+  // 한 번 누르면 '확인함' 표시(다시 누르면 해제), 0.5초 안에 두 번 누르면 완료(빛 테두리 항목은 보내기 취소), 꾹 누르면 바로 수정.
   // 스크롤하다 닿은 것은 빼고 셈
   let eat = false; // 완료로 화면이 바뀐 터치는 뒤따르는 click 이 새 버튼에 닿지 않게 막음
   const far = e => Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8;
@@ -109,7 +109,15 @@ function itemRow(g, it) {
     if (p.sliding || moved) return;
     if (tap?.id === it.id && p.at - tap.at <= TWICE) {
       it.seen = tap.seen; // 첫 터치가 바꾼 표시는 되돌려 놓고 완료 (되돌리기 때 그대로)
-      tap = null; eat = true;
+      tap = null;
+      // 예약·보낸 항목(빛 테두리)은 완료 대신 보내기만 취소
+      if (li.classList.contains('asked')) {
+        li.classList.toggle('seen', !!it.seen);
+        li.classList.remove('asked');
+        saveNotes();
+        return cancelAsks([{ g, i: it }]);
+      }
+      eat = true;
       return completeItem(g, it);
     }
     tap = { id: it.id, at: p.at, seen: !!it.seen };
