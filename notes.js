@@ -7,8 +7,13 @@ const drafts = {};
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const meta = mode => db.transaction('meta', mode).objectStore('meta');
 const saveNotes = () => req(meta('readwrite').put(groups, 'notes'))
+  .then(() => { drawSync(); queueSync(); })
   .catch(() => say('노트를 저장하지 못했습니다. 저장 공간을 확인해 주세요.'));
-async function loadNotes() { groups = (await req(meta('readonly').get('notes'))) || []; }
+async function loadNotes() {
+  groups = (await req(meta('readonly').get('notes'))) || [];
+  sync = (await req(meta('readonly').get('sync'))) || null;
+  drawSync(); queueSync();
+}
 function renameNotes(rec) {
   const g = groups.find(x => x.fileId === rec.id);
   if (g) { g.name = rec.name; saveNotes(); }
@@ -80,6 +85,7 @@ function drawNotes() {
       return [head, ...shownItems(x).map(it => itemRow(x, it))];
     }) : [];
   $('noteList').replaceChildren(...rows);
+  drawSync();
 }
 
 // 항목 수정 창: 저장 버튼을 눌러야만 저장 (바깥을 눌러도 닫히지 않음)
@@ -100,10 +106,10 @@ $('editSave').onclick = () => {
   $('editBox').close();
   $('noteText').focus(); // 모아보기에서는 입력칸이 없어 그대로
 };
-// Alt(Option)+Enter 또는 Ctrl+Enter 로 저장. 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
+// Alt(Option)·Command·Ctrl + Enter 로 저장. (겸용 키보드의 alt 키는 아이패드에서 Command) 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
 for (const [field, button] of [['noteText', 'noteSave'], ['editText', 'editSave']]) {
   $(field).addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !(e.altKey || e.ctrlKey) || e.repeat) return;
+    if (e.key !== 'Enter' || !(e.altKey || e.metaKey || e.ctrlKey) || e.repeat) return;
     e.preventDefault();
     setTimeout(() => $(button).click());
   });
@@ -143,6 +149,95 @@ $('noteCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(text); say('복사했습니다.'); }
   catch { prompt('아래 내용을 복사해 주세요', text); }
 };
+
+// ── GitHub로 올리기 ──
+// 노트는 이 기기가 원본. 인터넷이 될 때 비공개 저장소의 notes.md 로 한 방향으로만 올림
+let sync = null; // { owner, repo, token, sent: { 항목 id: 내용 }, at } — 백업에는 넣지 않음
+let syncing = false, syncTimer = 0, syncError = '';
+const saveSync = () => req(meta('readwrite').put(sync, 'sync'));
+const signatures = () => Object.fromEntries(groups.flatMap(g => g.items.map(i => [i.id, JSON.stringify([g.name, i.text, i.done])])));
+function pending() {
+  const now = signatures(), sent = sync?.sent || {};
+  return Object.keys({ ...sent, ...now }).filter(k => now[k] !== sent[k]).length;
+}
+function drawSync() {
+  const n = pending();
+  $('noteSync').textContent = !sync ? 'GitHub 연결'
+    : syncing ? '올리는 중…'
+    : n ? `안 올라간 항목 ${n}개` + (!navigator.onLine ? ' · 오프라인' : syncError ? ' · 실패' : '')
+    : 'GitHub에 모두 올림';
+  $('syncState').textContent = syncError
+    || (sync?.at ? '마지막으로 올린 때: ' + new Date(sync.at).toLocaleString('ko') : '');
+}
+function queueSync(delay = 3000) {
+  clearTimeout(syncTimer);
+  if (sync) syncTimer = setTimeout(upload, delay);
+}
+async function github(c, path, opt = {}) {
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repo)}${path}`, {
+      ...opt, cache: 'no-store', headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github+json' },
+    });
+  } catch { throw new Error('GitHub에 연결하지 못했습니다. 인터넷을 확인해 주세요.'); }
+  if (res.ok || (res.status === 404 && opt.may404)) return res;
+  const why = { 401: '접근 키가 틀렸거나 만료되었습니다.', 403: '권한이 없습니다. 접근 키의 Contents 쓰기 권한을 확인해 주세요.', 404: '저장소를 찾지 못했습니다. 이름과 접근 키의 저장소 선택을 확인해 주세요.' };
+  throw new Error(why[res.status] || `올리지 못했습니다. (GitHub ${res.status})`);
+}
+async function requirePrivate(c) {
+  if (!(await (await github(c, '')).json()).private) throw new Error('공개 저장소에는 올리지 않습니다. 저장소를 Private으로 바꿔 주세요.');
+}
+function markdown() {
+  const body = inOrder().filter(g => g.items.length).map(g => `## ${g.name}\n\n` +
+    g.items.map(i => `- [${i.done ? 'x' : ' '}] ${i.text.replace(/\n/g, '\n      ')}`).join('\n'));
+  return `# 수정 노트\n\n올린 때: ${new Date().toLocaleString('sv')}\n\n${body.join('\n\n')}\n`;
+}
+const base64 = text => btoa(Array.from(new TextEncoder().encode(text), b => String.fromCharCode(b)).join(''));
+async function upload() {
+  if (!sync || syncing || !navigator.onLine || !pending()) return drawSync();
+  const c = sync, snapshot = signatures(), text = markdown();
+  syncing = true; syncError = ''; drawSync();
+  try {
+    await requirePrivate(c);
+    const old = await github(c, '/contents/notes.md', { may404: true });
+    const sha = old.ok ? (await old.json()).sha : undefined;
+    await github(c, '/contents/notes.md', { method: 'PUT', body: JSON.stringify({ message: '수정 노트 올림', content: base64(text), sha }) });
+    if (sync === c) { c.sent = snapshot; c.at = Date.now(); await saveSync(); }
+  } catch (err) { syncError = err.message; }
+  syncing = false; drawSync();
+  if (!syncError && pending()) queueSync(); // 올리는 동안 바뀐 것
+}
+addEventListener('online', () => queueSync(500));
+addEventListener('offline', drawSync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) queueSync(500); });
+$('noteSync').onclick = () => {
+  $('syncOwner').value = sync?.owner || 'wanderer8927';
+  $('syncRepo').value = sync?.repo || 'viewer-notes';
+  $('syncToken').value = '';
+  $('syncToken').placeholder = sync ? '저장되어 있음 (바꿀 때만 입력)' : '접근 키';
+  $('syncOff').hidden = !sync;
+  drawSync();
+  $('syncBox').showModal();
+};
+$('syncSave').onclick = async () => {
+  const owner = $('syncOwner').value.trim(), repo = $('syncRepo').value.trim();
+  const same = sync && sync.owner === owner && sync.repo === repo;
+  const c = { owner, repo, token: $('syncToken').value.trim() || sync?.token, sent: same ? sync.sent : {}, at: same ? sync.at : 0 };
+  if (!c.owner || !c.repo || !c.token) return $('syncState').textContent = '세 칸을 모두 입력해 주세요.';
+  $('syncState').textContent = '확인 중…';
+  try { await requirePrivate(c); }
+  catch (err) { return $('syncState').textContent = err.message; }
+  sync = c; syncError = ''; await saveSync();
+  $('syncBox').close(); drawSync();
+  say('연결했습니다.');
+  upload();
+};
+$('syncOff').onclick = async () => {
+  sync = null; syncError = ''; clearTimeout(syncTimer);
+  await req(meta('readwrite').delete('sync'));
+  $('syncBox').close(); drawSync();
+};
+$('syncClose').onclick = () => $('syncBox').close();
 
 // ── 백업 ──
 $('backup').onclick = () => $('backupBox').showModal();
