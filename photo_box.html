@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="v8">
+<meta name="app-version" content="v9">
 <title>사진 보관함</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff9a76%27/%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23d96aa7%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%236a55c9%27/%3E%3C/linearGradient%3E%3CclipPath%20id%3D%27c%27%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27/%3E%3C/clipPath%3E%3C/defs%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%27115%27%20fill%3D%27url%28%23g%29%27/%3E%3Crect%20x%3D%27136%27%20y%3D%27108%27%20width%3D%27240%27%20height%3D%27200%27%20rx%3D%2734%27%20fill%3D%27%23fff%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27%20fill%3D%27%23fff%27/%3E%3Cg%20clip-path%3D%27url%28%23c%29%27%3E%3Ccircle%20cx%3D%27184%27%20cy%3D%27232%27%20r%3D%2734%27%20fill%3D%27%23ffb25c%27/%3E%3Cpath%20d%3D%27M100%20400l104-106%2062%2060%2066-84%2080%2098v32z%27%20fill%3D%27%237a58c4%27/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -40,7 +40,8 @@ main{flex:1;overflow:auto;padding:0 8px 16px}
 #ver{font-size:11px;color:#8b93a3;margin-left:2px}
 #full{position:fixed;inset:0;background:#000;touch-action:none;overflow:hidden}
 #track{position:absolute;inset:0;will-change:transform}
-#full img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;will-change:transform}
+#track>div{position:absolute;inset:0;pointer-events:none;will-change:transform}
+#track>div>*{width:100%;height:100%;object-fit:contain;display:block}
 </style>
 </head>
 <body>
@@ -52,7 +53,7 @@ main{flex:1;overflow:auto;padding:0 8px 16px}
   <div id="pad"></div>
 </section>
 <section id="box" hidden>
-  <header><span><strong>사진 보관함</strong> <small id="ver">v8</small></span><button id="way" aria-label="넘기는 방향 바꾸기"></button><label id="add">사진 올리기<input id="file" type="file" multiple aria-label="사진 올리기"></label></header>
+  <header><span><strong>사진 보관함</strong> <small id="ver">v9</small></span><button id="way" aria-label="넘기는 방향 바꾸기"></button><label id="add">사진 올리기<input id="file" type="file" multiple aria-label="사진 올리기"></label></header>
   <main><p class="note" id="msg" hidden></p><div id="grid"></div></main>
 </section>
 <div id="full" hidden><div id="track"></div></div>
@@ -174,21 +175,44 @@ drawWay();
 // ── 크게 보기: 사진만 보임. 고른 방향으로 밀면 넘어가고, 한 번 누르면 목록으로 ──
 const fullScreen=on=>{if(parent!==window)parent.postMessage({viewerFull:on},'*')}; // 뷰어 윗줄도 감춤
 // 앞·지금·다음 사진을 미리 읽어 나란히 두고, 묶음째 움직여 부드럽게 넘김
-const slides=new Map(); // 사진 번호 → 그림
+const slides=new Map(); // 사진 번호 → 사진 한 칸
 let settling=null, timer=0;
 const shift=px=>upDown?`translate3d(0,${px},0)`:`translate3d(${px},0,0)`;
 function moveTrack(px,smooth){
   $('track').style.transition=smooth?'transform .28s cubic-bezier(.22,.8,.36,1)':'none';
   $('track').style.transform=shift(px+'px');
 }
-function drop(k){const img=slides.get(k);slides.delete(k);URL.revokeObjectURL(img.src);img.remove()}
+// 원본을 넘기는 중에 풀어 그리면 끊기므로, 화면 크기로 미리 그려 둠. 그려지기 전에는 작은 그림이 보임
+function load(k){
+  const box=document.createElement('div'), small=new Image(), big=new Image();
+  box.setAttribute('role','img'); box.setAttribute('aria-label',photos[k].title);
+  small.alt=big.alt=''; small.src=URL.createObjectURL(photos[k].thumb); big.src=URL.createObjectURL(photos[k].blob);
+  box.urls=[small.src,big.src]; box.append(small);
+  const paint=()=>{
+    if(slides.get(k)!==box)return;
+    if(down||settling)return setTimeout(paint,80); // 손가락으로 밀거나 미끄러지는 동안에는 그리지 않음
+    const n=Math.min(1,Math.max(screen.width,screen.height)*devicePixelRatio/Math.max(big.naturalWidth,big.naturalHeight));
+    const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(big.naturalWidth*n)); c.height=Math.max(1,Math.round(big.naturalHeight*n));
+    const g=c.getContext('2d');
+    if(!g)return box.replaceChildren(big);
+    g.drawImage(big,0,0,c.width,c.height); box.replaceChildren(c);
+  };
+  big.decode().then(paint,()=>{if(slides.get(k)===box)box.replaceChildren(big)});
+  slides.set(k,box); $('track').append(box);
+  return box;
+}
+function drop(k){
+  const box=slides.get(k); slides.delete(k);
+  box.urls.forEach(URL.revokeObjectURL);
+  for(const c of box.querySelectorAll('canvas'))c.width=c.height=0; // 메모리를 바로 돌려줌
+  box.remove();
+}
 function place(){
   for(const k of [...slides.keys()])if(Math.abs(k-at)>1)drop(k);
   for(const k of [at,at-1,at+1]){
     if(k<0||k>=photos.length)continue;
-    let img=slides.get(k);
-    if(!img){img=new Image();img.alt=photos[k].title;img.src=URL.createObjectURL(photos[k].blob);img.decode().catch(()=>{});slides.set(k,img);$('track').append(img)}
-    img.style.transform=shift((k-at)*100+'%');
+    (slides.get(k)||load(k)).style.transform=shift((k-at)*100+'%');
   }
   moveTrack(0);
 }
