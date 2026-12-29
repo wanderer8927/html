@@ -25,6 +25,8 @@ input,select,textarea{border-radius:14px}
 #noteList li.undo{background:none;border:1px dashed var(--accent);box-shadow:none;cursor:default}
 #noteList li.undo .body{color:var(--accent)}
 #noteList li.undo button{font-weight:700}
+#noteList button.finish{position:relative}
+#noteList button.finish::after{content:'';position:absolute;inset:-13px -10px -13px -4px}
 #noteList li.editing{outline:2px solid var(--accent);outline-offset:-2px}
 
 /* 팝업 */
