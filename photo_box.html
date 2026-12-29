@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="app-version" content="v1">
+<meta name="app-version" content="v2">
 <title>사진 보관함</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff9a76%27/%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23d96aa7%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%236a55c9%27/%3E%3C/linearGradient%3E%3CclipPath%20id%3D%27c%27%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27/%3E%3C/clipPath%3E%3C/defs%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%27115%27%20fill%3D%27url%28%23g%29%27/%3E%3Crect%20x%3D%27136%27%20y%3D%27108%27%20width%3D%27240%27%20height%3D%27200%27%20rx%3D%2734%27%20fill%3D%27%23fff%27%20opacity%3D%27.45%27/%3E%3Crect%20x%3D%27100%27%20y%3D%27156%27%20width%3D%27312%27%20height%3D%27244%27%20rx%3D%2734%27%20fill%3D%27%23fff%27/%3E%3Cg%20clip-path%3D%27url%28%23c%29%27%3E%3Ccircle%20cx%3D%27184%27%20cy%3D%27232%27%20r%3D%2734%27%20fill%3D%27%23ffb25c%27/%3E%3Cpath%20d%3D%27M100%20400l104-106%2062%2060%2066-84%2080%2098v32z%27%20fill%3D%27%237a58c4%27/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -48,7 +48,7 @@ main{flex:1;overflow:auto;padding:0 8px 16px}
 </section>
 <section id="box" hidden>
   <header><strong>사진 보관함</strong><button id="add">사진 올리기</button></header>
-  <main><p class="note" id="msg" hidden></p><div id="grid"></div><p id="ver">v1</p></main>
+  <main><p class="note" id="msg" hidden></p><div id="grid"></div><p id="ver">v2</p></main>
 </section>
 <div id="full" hidden><img id="big" alt=""><button id="close" aria-label="닫기">×</button><button id="prev" aria-label="이전 사진">‹</button><button id="next" aria-label="다음 사진">›</button><div id="count"></div></div>
 <input id="file" type="file" accept="image/png,image/jpeg" multiple hidden>
@@ -56,6 +56,7 @@ main{flex:1;overflow:auto;padding:0 8px 16px}
 'use strict';
 const $=id=>document.getElementById(id);
 const HASH='daa160a7bd0a2948b4c2779ddde5f0091d2f1fcd9ab2c75a0041a907f1cee2c0';
+let problem='';
 let open=false, photos=[], at=0, typed='', urls=[], bigUrl=null;
 
 // ── 저장: HTML 뷰어 안이면 뷰어에 맡김. 밖에서 열면 저장되지 않음 ──
@@ -113,7 +114,7 @@ async function draw(){
     const b=document.createElement('button'), img=document.createElement('img'), u=URL.createObjectURL(p.thumb);
     urls.push(u); img.src=u; img.alt=p.title; img.loading='lazy'; b.append(img); b.onclick=()=>view(i); return b;
   }));
-  say(!photos.length?'"사진 올리기"로 PNG나 JPG 파일을 올려 주세요.':inViewer?'':'HTML 뷰어 밖에서는 닫으면 사진이 사라집니다.');
+  say(problem?problem:!photos.length?'"사진 올리기"로 PNG나 JPG 파일을 올려 주세요.':inViewer?'':'HTML 뷰어 밖에서는 닫으면 사진이 사라집니다.');
 }
 
 // ── 올리기 ──
@@ -128,15 +129,31 @@ async function thumbOf(file){
   }finally{URL.revokeObjectURL(u)}
 }
 $('add').onclick=()=>$('file').click();
+// 파일 앱에서 고르면 종류(type)가 비어 올 수 있어, 파일 앞부분을 보고 PNG·JPG 를 가림
+async function kindOf(f){
+  const h=new Uint8Array(await f.slice(0,4).arrayBuffer());
+  if(h[0]===0x89&&h[1]===0x50&&h[2]===0x4e&&h[3]===0x47)return 'image/png';
+  if(h[0]===0xff&&h[1]===0xd8&&h[2]===0xff)return 'image/jpeg';
+  return '';
+}
 $('file').onchange=async()=>{
   const files=[...$('file').files]; $('file').value='';
-  let bad=0, n=0;
+  let n=0; const failed=[];
+  problem='';
   for(const f of files){
     say(`올리는 중 ${++n}/${files.length}`);
-    if(!/^image\/(png|jpeg)$/.test(f.type)){bad++;continue}
-    try{await save(`p:${Date.now()}-${String(n).padStart(4,'0')}`,{title:f.name,blob:f,thumb:await thumbOf(f)})}catch{bad++}
+    try{
+      const type=await kindOf(f);
+      if(!type){failed.push(`${f.name}: PNG·JPG 파일이 아닙니다`);continue}
+      const blob=new Blob([await f.arrayBuffer()],{type});
+      let thumb=blob; // 작은 그림을 못 만들어도 원본은 올림
+      try{thumb=await thumbOf(blob)}catch{}
+      await save(`p:${Date.now()}-${String(n).padStart(4,'0')}`,{title:f.name,blob,thumb});
+    }catch(e){failed.push(`${f.name}: ${e&&(e.message||e.name)||e}`)}
   }
-  if(open){await draw(); if(bad)say(`${bad}개는 올리지 못했습니다. PNG, JPG만 되고 저장 공간이 필요합니다.`)}
+  // 고르는 동안 잠겼어도 다시 들어오면 보이도록 남겨 둠
+  if(failed.length)problem=`${failed.length}개를 올리지 못했습니다. ${failed.slice(0,3).join(' / ')}`;
+  if(open)await draw();
 };
 
 // ── 크게 보기와 넘기기 ──
