@@ -115,7 +115,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 /* 예약했거나 요청 중인 항목은 아래의 빛 테두리로만 표시. 바탕색은 '확인함' 표시에만 씀 */
 /* 보낼 항목: 체크 상자 대신 테두리가 빛남. 테두리 두께는 같아서 글자 자리가 달라지지 않음 */
 #pickBox label{border:1px solid var(--line);transition:none}
-#noteList li.asked,#pickBox label.asked,#pickBox label.picked,#pickBox label:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px 1px color-mix(in srgb,var(--accent) 65%,transparent)}
+#noteList li.asked:not(.editing),#pickBox label.asked,#pickBox label.picked,#pickBox label:has(:focus-visible){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 10px 1px color-mix(in srgb,var(--accent) 65%,transparent)}
 @media(prefers-reduced-motion:reduce){.sheet,#folderPanel,.toast,dialog[open]::backdrop{animation:none}button{transition:none}}
 
 /* 흘러가는 구름 (밝은 배경) */
@@ -217,7 +217,7 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 #keys{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none;caret-color:transparent;font-size:16px}
 #noteSync{padding-top:3px;padding-bottom:3px}
 /* 요청한 항목의 상태 표시: 글자 없이 테마 색의 작은 그림 */
-#noteList .body[data-state]::after,#pickBox span[data-state]::after{content:'';display:inline-block;width:15px;height:15px;margin-left:7px;vertical-align:-2px;background:var(--accent)}
+#noteList .body[data-state]::after,#pickBox span[data-state]::after{content:'';display:inline-block;width:15px;height:15px;vertical-align:-2px;background:var(--accent)}
 /* 답 받음은 동그라미 체크, 예약 중은 동그라미 시계 */
 #noteList .body[data-state="답 받음"]::after,#pickBox span[data-state="답 받음"]::after{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cpath d='M5 8.3l2 2 4-4.3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cpath d='M5 8.3l2 2 4-4.3'/%3E%3C/svg%3E") center/contain no-repeat}
 #noteList .body[data-state="예약 중"]::after,#pickBox span[data-state="예약 중"]::after{-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cpath d='M8 4.5V8l2.5 1.7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cpath d='M8 4.5V8l2.5 1.7'/%3E%3C/svg%3E") center/contain no-repeat}

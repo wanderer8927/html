@@ -62,7 +62,11 @@ function markAsked() {
     const s = state.get(row.dataset.id), text = row.querySelector('.body, span');
     const off = !!picked && dropping.has(row.dataset.id);
     row.classList.toggle('asked', !!s && s !== '답 받음' && !off);
-    if (s && s !== '요청함' && !off) text.dataset.state = s; else delete text.dataset.state;
+    const icon = !!s && s !== '요청함' && !off;
+    if (icon) text.dataset.state = s; else delete text.dataset.state;
+    // 그림 앞 간격은 여백이 아니라 띄어쓰기로: 그림이 다음 줄로 넘어가도 들여쓴 것처럼 보이지 않게
+    const gap = text.childNodes[1];
+    if (icon && !gap) text.append('  '); else if (!icon) gap?.remove();
   }
 }
 
