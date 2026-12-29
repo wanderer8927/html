@@ -51,6 +51,12 @@ function answerFor(id) {
     .filter(s => s.startsWith('## ') && s.split('\n')[0].includes(id))
     .map(s => s.slice(s.indexOf('\n') + 1).trim()).filter(Boolean).join('\n\n');
 }
+// 답 제목의 "2026-12-29 18:03" (서울 시각)
+function answeredAt(id) {
+  const head = box.replies.split('\n').find(l => l.startsWith('## ') && l.includes(id));
+  const t = head?.match(/(\d{4}-\d\d-\d\d) (\d\d:\d\d)/);
+  return t ? new Date(`${t[1]}T${t[2]}:00+09:00`).getTime() : 0;
+}
 const stateOf = m => answerFor(m.id) ? '답 도착'
   : m.sentAt && cancelled(m) ? '취소함' + (m.dirty ? ' · 연결되면 반영' : '')
   : m.sentAt ? '보냄 · 답을 기다리는 중 (몇 분 걸릴 수 있음)'
@@ -166,7 +172,11 @@ function drawClaude() {
     const answer = answerFor(m.id), out = [];
     if (dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(mine(m), bubble('state', answer ? clock(m.at) : clock(m.at) + ' · ' + stateOf(m)));
-    if (answer) out.push(bubble('reply', answer));
+    if (answer) {
+      out.push(bubble('reply', answer));
+      const t = answeredAt(m.id);
+      if (t) out.push(bubble('when', `${dayOf(t)} ${clock(t)}`));
+    }
     else if (m.sentAt && !cancelled(m)) {
       const dots = bubble('reply typing', '');
       dots.innerHTML = '<i></i><i></i><i></i>';
@@ -229,7 +239,7 @@ $('claudeText').addEventListener('keydown', e => {
   setTimeout(() => $('claudeSend').click()); // 한글 조합이 끝난 뒤에
 });
 $('search').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'claude') return;
+  if (e.key !== 'Enter' || e.isComposing || searched() !== 'claude') return;
   e.preventDefault();
   $('search').value = '';
   $('search').blur();

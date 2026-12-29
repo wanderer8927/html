@@ -100,6 +100,21 @@ async function githubIcon(rec, input) {
 // ── 홈 화면 ──
 // 화면에는 확장자 없이 표시
 const label = rec => rec.name.replace(/\.html?$/i, '') || rec.name;
+// 한글 자판으로 친 글자를 같은 자리의 영문자로 (gallery, claude 같은 검색어를 자판에 상관없이 찾게)
+const KEYS = {
+  cho: 'r R s e E f a q Q t T d w W c z x v g'.split(' '),
+  jung: 'k o i O j p u P h hk ho hl y n nj np nl b m ml l'.split(' '),
+  jong: ['', ...'r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g'.split(' ')],
+  jamo: 'r R rt s sw sg e E f fr fa fq ft fx fv fg a q Q qt t T d w W c z x v g k o i O j p u P h hk ho hl y n nj np nl b m ml l'.split(' ')
+};
+const toEng = s => s.replace(/[\u3131-\u3163\uac00-\ud7a3]/g, c => {
+  const n = c.charCodeAt(0);
+  if (n < 0xac00) return KEYS.jamo[n - 0x3131];
+  const i = n - 0xac00;
+  return KEYS.cho[i / 588 | 0] + KEYS.jung[i % 588 / 28 | 0] + KEYS.jong[i % 28];
+});
+const searched = () => toEng($('search').value).trim().toLowerCase();
+
 async function render() {
   await migrateFolders();
   const all = (await load()).filter(r => !r.terminal && !r.hidden); // 숨김 터미널·사진 보관함은 홈에 없음
@@ -110,7 +125,7 @@ async function render() {
   // 폴더 안 모든 앱 (최근 사용·즐겨찾기 정렬에 씀)
   const deep = id => [...tree.apps(id), ...tree.subs(id).flatMap(d => deep(d.id))];
   // 검색 중에는 폴더를 풀어서 앱만 보여 줌
-  const tiles = q ? all.filter(r => r.name.toLowerCase().includes(q)).map(appOf) : tree.apps(null).map(appOf);
+  const tiles = q ? all.filter(r => r.name.toLowerCase().includes(q) || r.name.toLowerCase().includes(searched())).map(appOf) : tree.apps(null).map(appOf);
   if (!q) for (const d of tree.subs(null)) {
     const inside = deep(d.id);
     tiles.push({ id: d.id, items: tree.items(d.id), name: d.name, fav: inside.some(r => r.fav),
@@ -394,7 +409,7 @@ async function openGallery() {
   run(rec);
 }
 $('search').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || e.isComposing || $('search').value.trim().toLowerCase() !== 'gallery') return;
+  if (e.key !== 'Enter' || e.isComposing || searched() !== 'gallery') return;
   e.preventDefault();
   $('search').value = '';
   render();
