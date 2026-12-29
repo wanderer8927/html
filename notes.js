@@ -98,7 +98,16 @@ $('editSave').onclick = () => {
   if (!text) return;
   editing.text = text; saveNotes(); drawNotes();
   $('editBox').close();
+  $('noteText').focus(); // 모아보기에서는 입력칸이 없어 그대로
 };
+// Alt(Option)+Enter 또는 Ctrl+Enter 로 저장. 한글 조합이 끝난 뒤에 저장하도록 한 박자 늦춤
+for (const [field, button] of [['noteText', 'noteSave'], ['editText', 'editSave']]) {
+  $(field).addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !(e.altKey || e.ctrlKey) || e.repeat) return;
+    e.preventDefault();
+    setTimeout(() => $(button).click());
+  });
+}
 
 $('note').onclick = () => { if ($('panel').hidden) openNotes(current); else $('panel').hidden = true; };
 $('homeNotes').onclick = () => openNotes(null);
@@ -106,6 +115,7 @@ $('noteClose').onclick = () => { $('panel').hidden = true; };
 $('noteApp').onchange = () => { groupId = $('noteApp').value; drawNotes(); };
 $('noteText').oninput = () => { drafts[groupId] = $('noteText').value; };
 $('noteSave').onclick = () => {
+  $('noteText').focus(); // 저장한 뒤 바로 다음 노트를 쓸 수 있게
   const text = $('noteText').value.trim();
   if (!text) return;
   group().items.unshift({ id: uid(), text, done: false, at: Date.now() });

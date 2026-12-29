@@ -45,8 +45,8 @@ ul{list-style:none;padding:0}
 .editbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 #editText{display:block;width:100%;height:min(260px,32vh);resize:none;overflow-y:auto;line-height:1.5}
 #noteList{flex:1;overflow:auto;margin:0}
-#noteList li{display:flex;gap:8px;align-items:flex-start;background:var(--card);border-radius:12px;padding:8px 10px;margin-bottom:8px}
-#noteList input{width:20px;height:20px;flex:none;margin-top:3px}
+#noteList li{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:12px;padding:10px;margin-bottom:8px}
+#noteList input{width:20px;height:20px;flex:none;margin:0}
 #noteList .body{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 #noteList li.head{background:none;border:0;box-shadow:none;padding:4px 4px 0;margin-bottom:4px;font-weight:600}
 #noteText[hidden],#noteSave[hidden]{display:none}
@@ -173,7 +173,7 @@ dialog .row-btn.del{color:#ff8a80}
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v35</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint">v36</p></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div class="title">배경화면</div><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div></dialog>
 <dialog id="ask"><form class="sheet" tabindex="-1" autofocus method="dialog"><p id="askText"></p><input id="askInput" autocomplete="off" aria-label="입력"><div id="askBtns"><button type="button" class="no" id="askNo">취소</button><button id="askYes" value="ok">확인</button></div></form></dialog>
 <dialog id="editBox"><div class="sheet"><div class="editbar"><button class="sub" id="editCancel">취소</button><strong>내용 수정</strong><button id="editSave">저장</button></div><textarea id="editText" aria-label="내용"></textarea></div></dialog>
