@@ -200,3 +200,13 @@ dialog .row-btn .chev{margin-left:auto;color:var(--soft)}
 @media(prefers-reduced-motion:reduce){.typing i{animation:none}}
 #view.full{background:#000}
 #view.full .bar{display:none}
+
+/* 수정 노트: 화면 전환과 답변 카드 */
+#noteTabs{flex:none;margin:0}
+#replyBox .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#replyBox .label{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--soft);margin-bottom:4px}
+#replyBox .label b{color:var(--accent)}
+#replyBox .answer{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#replyBox .tag{display:inline-block;font-size:12px;color:var(--accent);margin-right:6px}
+#replyBox .empty{color:var(--soft);text-align:center;padding:24px 0}
+#claudeLog button.moved{align-self:flex-start;background:none;border:1px solid var(--line);border-radius:14px;color:var(--accent);font-size:13px;padding:8px 14px;margin-bottom:14px}

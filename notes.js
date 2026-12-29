@@ -48,7 +48,7 @@ async function openNotes(fileId) {
   if (wanted) groupId = wanted.id;
   else if (!fileId || !group()) groupId = ALL;
   $('panel').hidden = false;
-  drawNotes();
+  setView(view());
   if (waiting()) fetchReplies(); // 답이 온 항목의 '요청 중' 색을 풂
 }
 
@@ -170,11 +170,16 @@ function drawNotes() {
 let editing = null; // { id, groupId: 입력칸을 띄운 노트 }
 let press = null, scrolledAt = 0;
 $('panel').addEventListener('scroll', () => { scrolledAt = Date.now(); }, true);
+function endEdit() {
+  const to = backTo;
+  backTo = '';
+  if (to) setView(to); else drawNotes();
+}
 const findItem = id => groups.flatMap(g => g.items).find(i => i.id === id);
 function editItem(it) {
-  if (editing?.id === it.id) { editing = null; return drawNotes(); } // 다시 누르면 취소
+  if (editing?.id === it.id) { editing = null; return endEdit(); } // 다시 누르면 취소
   editing = { id: it.id, text: it.text, groupId };
-  drawNotes();
+  if (view() !== 'write') { backTo = view(); setView('write'); } else drawNotes();
   const field = $('noteText');
   field.focus();
   field.setSelectionRange(field.value.length, field.value.length);
@@ -208,7 +213,7 @@ $('noteSave').onclick = () => {
     const it = findItem(editing.id);
     if (it) { it.text = text; it.seen = false; } // 내용이 바뀌면 확인 표시도 풂
     editing = null;
-    saveNotes(); return drawNotes();
+    saveNotes(); return endEdit();
   }
   group().items.unshift({ id: uid(), text, done: false, at: Date.now() });
   delete drafts[groupId];
@@ -255,31 +260,21 @@ function pending() {
   const now = signatures(), sent = sync?.sent || {};
   return Object.keys({ ...sent, ...now }).filter(k => now[k] !== sent[k]).length;
 }
-// ── 답변 ── Claude가 노트 저장소의 replies.md에 남긴 글을 읽기만 함
-function showReply(on) {
-  if (on && picked) showPick(false);
-  $('replyBox').hidden = !on;
-  $('noteList').hidden = on;
-  $('noteReply').textContent = on ? '노트 보기' : '답변';
-  $('noteReply').setAttribute('aria-expanded', on);
+// ── 화면 전환: 쓰기 · 목록 · 답변 ──
+let backTo = ''; // 목록에서 '수정'을 눌러 쓰기로 왔으면 끝난 뒤 돌아감
+const view = () => $('panel').dataset.view;
+function setView(name) {
+  if (name !== 'list' && picked) showPick(false);
+  if (name !== 'write') editing = null;
+  else if (groupId === SUM && !editing) groupId = ALL; // 모아보기에는 입력칸이 없음
+  $('panel').dataset.view = name;
+  for (const b of $('noteTabs').children) { b.classList.toggle('on', b.dataset.view === name); b.setAttribute('aria-selected', b.dataset.view === name); }
+  drawNotes();
+  if (name === 'answers') { drawClaude(); fetchReplies(); }
 }
-$('noteReply').onclick = async () => {
-  if (!$('replyBox').hidden) return showReply(false);
-  if (!sync) return;
-  showReply(true);
-  const box = $('replyBox');
-  box.textContent = '불러오는 중…';
-  try {
-    const res = await github(sync, '/contents/replies.md', { may404: true });
-    if (!res.ok) return box.textContent = '아직 답변이 없습니다.';
-    const data = await res.json();
-    box.textContent = new TextDecoder().decode(Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0)));
-  } catch (err) { box.textContent = err.message; }
-};
+for (const b of $('noteTabs').children) b.onclick = () => { backTo = ''; setView(b.dataset.view); };
 function drawSync() {
   drawClaude();
-  $('noteReply').hidden = !sync;
-  if (!sync) showReply(false);
   const n = pending();
   $('noteSync').textContent = !sync ? 'GitHub 연결'
     : syncing ? '올리는 중…'

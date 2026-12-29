@@ -57,6 +57,15 @@ function answeredAt(id) {
   const t = head?.match(/(\d{4}-\d\d-\d\d) (\d\d:\d\d)/);
   return t ? new Date(`${t[1]}T${t[2]}:00+09:00`).getTime() : 0;
 }
+// 파일을 고친 답은 제목 끝에 '· 수정'. 그 표시가 없던 예전 답은 '버전 반영' 문구로 가림
+function isFix(id) {
+  const answer = answerFor(id);
+  if (!answer) return false;
+  const head = box.replies.split('\n').find(l => l.startsWith('## ') && l.includes(id));
+  return /·\s*수정\s*$/.test(head) || /(^|\n)v\d+\.\d+\s*[:에]|v\d+(\.\d+)*[^\n]{0,20}(반영|올렸|고쳤)/.test(answer);
+}
+// 수정 노트에 보이는 것: 노트에서 보낸 요청과, 직접 쓴 글 가운데 파일을 고친 것
+const inNotes = m => m.kind === 'notes' || isFix(m.id);
 const stateOf = m => answerFor(m.id) ? '답 도착'
   : m.sentAt && cancelled(m) ? '취소함' + (m.dirty ? ' · 연결되면 반영' : '')
   : m.sentAt ? '보냄 · 답을 기다리는 중 (몇 분 걸릴 수 있음)'
@@ -164,15 +173,56 @@ function welcome(text) {
   d.querySelector('span').textContent = text;
   return d;
 }
+// ── 수정 노트의 답변 화면: 요청 하나에 카드 하나 ──
+const whenText = t => `${dayOf(t)} ${clock(t)}`;
+// 요청 번호는 보낸 시각(UTC): ask-YYYYMMDDhhmmssmmm
+const sentTime = id => Date.parse(id.replace(/^ask-(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4:$5:$6Z')) || 0;
+let answersDrawn = '';
+function drawAnswers() {
+  const mineIds = new Set(box.msgs.map(m => m.id));
+  // 이 기기에 요청 내용이 남아 있지 않은 답(다른 기기에서 보낸 것 등)
+  const others = [...new Set(box.replies.match(/^## .*$/gm)?.map(h => h.match(/ask-\d+/)?.[0]).filter(Boolean))]
+    .filter(id => !mineIds.has(id) && isFix(id)).map(id => ({ id, at: sentTime(id) }));
+  const list = [...box.msgs.filter(m => textOf(m) && inNotes(m)), ...others].sort((a, b) => b.at - a.at);
+  const now = JSON.stringify(list.map(m => [m.id, m.text ? textOf(m) : '', answerFor(m.id) || stateOf(m)]));
+  if (now === answersDrawn) return;
+  answersDrawn = now;
+  const label = (name, time) => { const d = bubble('label', ''); d.append(Object.assign(document.createElement('b'), { textContent: name }), bubble('', time)); return d; };
+  $('replyBox').replaceChildren(...list.map(m => {
+    const card = bubble('card', ''), answer = answerFor(m.id);
+    card.append(label('요청', m.at ? whenText(m.at) : '시각 모름'));
+    if (!m.text) card.append(bubble('request', '이 기기에 요청 내용이 남아 있지 않아요.'));
+    else for (const item of chunks(textOf(m))) {
+      const [, app, text] = (m.kind === 'notes' && item.match(/^- \[([^\]]*)\] ([\s\S]*)$/)) || [0, '', m.kind === 'notes' ? item : textOf(m)];
+      const row = bubble('request', '');
+      if (app) row.append(Object.assign(document.createElement('span'), { className: 'tag', textContent: app }));
+      row.append(text.replace(/\n {2}/g, '\n'));
+      card.append(row);
+      if (m.kind !== 'notes') break;
+    }
+    const reply = bubble('answer', ''), t = answer && answeredAt(m.id);
+    reply.append(label('답변', answer ? (t ? whenText(t) : '시각 모름') : '아직 없음'), bubble('', answer ? answer.replace(/\*\*|`/g, '') : stateOf(m)));
+    card.append(reply);
+    return card;
+  }));
+  if (!list.length) $('replyBox').append(bubble('empty', sync ? '아직 보낸 요청이 없어요.' : '"쓰기" 화면에서 GitHub를 연결해 주세요.'));
+}
 function drawClaude() {
   drawAsk();
+  drawAnswers();
   if (!tabs.has('claude')) return;
   let day = '';
-  const rows = box.msgs.filter(m => textOf(m)).flatMap(m => {
+  const rows = box.msgs.filter(m => m.kind !== 'notes' && textOf(m)).flatMap(m => {
     const answer = answerFor(m.id), out = [];
     if (dayOf(m.at) !== day) out.push(bubble('day', day = dayOf(m.at)));
     out.push(mine(m), bubble('state', answer ? clock(m.at) : clock(m.at) + ' · ' + stateOf(m)));
-    if (answer) {
+    if (answer && isFix(m.id)) {
+      // 수정 결과는 수정 노트에만 보여 줌
+      const go = document.createElement('button');
+      go.className = 'moved'; go.textContent = '수정 노트의 답변에서 보기';
+      go.onclick = async () => { await openNotes(current); setView('answers'); };
+      out.push(go);
+    } else if (answer) {
       out.push(bubble('reply', answer));
       const t = answeredAt(m.id);
       if (t) out.push(bubble('when', `${dayOf(t)} ${clock(t)}`));
@@ -250,7 +300,6 @@ $('search').addEventListener('keydown', e => {
 // ── 수정 노트에서 골라 보내기 ──
 const openItems = () => inOrder().flatMap(g => g.items.filter(i => !i.done).map(i => ({ g, i })));
 function showPick(on) {
-  if (on) showReply(false);
   picked = on ? new Set() : null;
   pickNote = '';
   $('pickBox').hidden = !on;
