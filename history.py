@@ -7,8 +7,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 KST = datetime.timezone(datetime.timedelta(hours=9))
 APPS = {'index.html': 'Viewer', 'Terminal.html': 'Terminal', 'file_box.html': '파일함',
         'geometry_run.html': 'Geometry Run', 'line_drop.html': 'Line_Drop', 'mathemia.html': 'MATHEMIA',
-        'music-player.html': '음악 플레이어', 'photo_box.html': '사진 보관함', 'starlight_dash.html': 'Starlight Dash',
-        'starlight-beat.html': 'Starlight Dash', 'terminal_dojo.html': '터미널 훈련소', 'tongtong_run.html': 'tongtong_run'}
+        'music-player.html': '음악 플레이어', 'photo_box.html': '사진 보관함', 'starlight_beat.html': 'Starlight Beat',
+        'terminal_dojo.html': '터미널 훈련소', 'tongtong_run.html': 'tongtong_run'}
 VIEWER = [r'id=["\']viewerVer["\'][^>]*>\s*v([\d.]+)', r"html-viewer-v([\d.]+)"]
 APP = [r'<meta\s+name=["\'](?:app-)?version["\']\s+content=["\']v?([\d.]+)',
        r'\b(?:APP_)?VERSION\s*=\s*["\']v?([\d.]+)["\']', r'\bid=["\']ver["\'][^>]*>\s*v([\d.]+)\s*<',
@@ -32,8 +32,8 @@ def version(path, read):
 def stamp(t):
     return t.astimezone(KST).strftime('%Y-%m-%d %H:%M')
 
-# 번호를 다시 매기기 전 표기가 남은 파일 (starlight_dash 는 명시적으로 시킨 뒤에 바꿈)
-OLD = {'Starlight Dash': {'v2.01': 'v1.11'}}
+# 번호를 다시 매기기 전 표기가 남은 파일
+OLD = {}
 SAME = {'tongtong_run': 'Geometry Run', '터미널 훈련소': 'Terminal'}
 
 def build():

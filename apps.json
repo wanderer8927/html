@@ -5,5 +5,5 @@
   { "file": "mathemia.html" },
   { "file": "music-player.html" },
   { "file": "photo_box.html" },
-  { "file": "starlight_dash.html" }
+  { "file": "starlight_beat.html", "was": ["starlight_dash.html"] }
 ]
