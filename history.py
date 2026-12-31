@@ -6,7 +6,7 @@ import datetime, json, os, re
 ROOT = os.path.dirname(os.path.abspath(__file__))
 KST = datetime.timezone(datetime.timedelta(hours=9))
 APPS = {'index.html': 'Viewer', 'Terminal.html': 'Terminal', 'file_box.html': '파일함',
-        'geometry_run.html': 'Geometry Run', 'line_drop.html': 'Line_Drop', 'mathemia.html': 'MATHEMIA',
+        'moon_dash.html': 'Moon Dash', 'line_drop.html': 'Line_Drop', 'mathemia.html': 'MATHEMIA',
         'music-player.html': '음악 플레이어', 'photo_box.html': '사진 보관함', 'starlight_beat.html': 'Starlight Beat',
         'terminal_dojo.html': '터미널 훈련소', 'tongtong_run.html': 'tongtong_run'}
 VIEWER = [r'id=["\']viewerVer["\'][^>]*>\s*v([\d.]+)', r"html-viewer-v([\d.]+)"]
@@ -34,7 +34,7 @@ def stamp(t):
 
 # 번호를 다시 매기기 전 표기가 남은 파일
 OLD = {}
-SAME = {'tongtong_run': 'Geometry Run', '터미널 훈련소': 'Terminal'}
+SAME = {'tongtong_run': 'Moon Dash', '터미널 훈련소': 'Terminal'}
 
 def build():
     # 적혀 있는 줄은 그대로 두고, 지금 파일에 있는 새 버전만 더함

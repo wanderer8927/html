@@ -1,8 +1,8 @@
 [
   { "file": "file_box.html" },
-  { "file": "geometry_run.html" },
-  { "file": "line_drop.html" },
+    { "file": "line_drop.html" },
   { "file": "mathemia.html" },
+  { "file": "moon_dash.html", "was": ["geometry_run.html"], "names": ["지오메트리 런", "geometry_run", "tongtong_run"] },
   { "file": "music-player.html" },
   { "file": "photo_box.html" },
   { "file": "starlight_beat.html", "was": ["starlight_dash.html"] }
