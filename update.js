@@ -63,7 +63,7 @@ async function checkApps() {
       }
       await save(rec);
     }
-    if ((app.add || app.install) && !added.includes(app.file)) {
+    if ((app.add || app.install) && !files.some(f => added.includes(f))) {
       if (!linked.length && !all.some(r => r.source === app.file)) {
         const name = unique(app.title || app.file, all);
         const rec = { name, fileName: app.file, source: app.file, numbering: NUMBERING, html: app.html, icon: app.icon, store: {} };
