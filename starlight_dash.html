@@ -74,7 +74,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.11</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.12</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -274,7 +274,7 @@ function fft(re,im){
       re[q]=re[p]-xr;im[q]=im[p]-xi;re[p]+=xr;im[p]+=xi;const c=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=c}}}
 }
 /* ---------- 내 음악 분석: 빠르기와 박 위치를 찾고, 박자 칸에 맞춰 소리의 시작점을 고름 ---------- */
-const LAG=.006,AV=3; // AV: 분석 방식 번호(바뀌면 저장된 곡을 다시 분석) // 분석 창 때문에 생기는 시간 치우침 보정(초)
+const LAG=.006,AV=4; // AV: 분석 방식 번호(바뀌면 저장된 곡을 다시 분석) // 분석 창 때문에 생기는 시간 치우침 보정(초)
 async function analyze(buf,progress){
   const ch=buf.numberOfChannels,d0=buf.getChannelData(0),d1=buf.getChannelData(ch>1?1:0);
   const dec=Math.max(1,Math.round(buf.sampleRate/22050)),sr=buf.sampleRate/dec,N=1024,H=256,len=Math.floor(d0.length/dec);
@@ -283,7 +283,7 @@ async function analyze(buf,progress){
   // 저음(킥·베이스), 중음(목소리·멜로디·스네어), 고음(심벌)을 따로 봄
   const lo=new Float32Array(frames),mid=new Float32Array(frames),hi=new Float32Array(frames),rms=new Float32Array(frames),
     mel=new Float32Array(frames),mp=new Float32Array(frames),kick=new Float32Array(frames);
-  const pm=new Float32Array(16),kK=Math.min(15,Math.floor(150*N/sr)); // 150Hz 아래: 킥
+  const amp=new Float32Array(frames),pa=new Float32Array(N/2),pm=new Float32Array(16),kK=Math.min(15,Math.floor(150*N/sr)); // 150Hz 아래: 킥
   const win=Float32Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/N));
   let prev=new Float32Array(N/2),cur=new Float32Array(N/2);const re=new Float32Array(N),im=new Float32Array(N);
   const bin=hz=>Math.round(hz*N/sr),kLo=bin(200),kHi=bin(3000),mA=bin(180),mB=bin(1800);
@@ -292,7 +292,8 @@ async function analyze(buf,progress){
     fft(re,im);let a=0,b=0,c=0,top=0,at=0,all=0;
     for(let k=1;k<N/2;k++){
       const m=Math.hypot(re[k],im[k]),v=Math.log1p(10*m);cur[k]=v;const d=v-prev[k];
-      if(k<=kK){if(m>pm[k])kick[f]+=m-pm[k];pm[k]=m} // 커진 만큼을 크기 그대로 더함(큰 타격일수록 큼)
+      if(k<=kK){if(m>pm[k])kick[f]+=m-pm[k];pm[k]=m}
+      if(m>pa[k])amp[f]+=m-pa[k];pa[k]=m; // 커진 크기 그대로: 북·박수처럼 센 타격이 크게 남음 // 커진 만큼을 크기 그대로 더함(큰 타격일수록 큼)
       if(d>0){if(k<=kLo)a+=d;else if(k<=kHi)b+=d;else c+=d}
       if(k>=mA&&k<=mB){all+=m;if(m>top){top=m;at=k}}
     }
@@ -334,7 +335,20 @@ async function analyze(buf,progress){
   // 빠르기가 일정한 곡은 곡 전체를 한 간격으로 맞춤(박마다 따로 잡으면 뒤로 갈수록 밀리거나 엇박이 됨)
   const fit=steadyGrid(env,period,frames),hitAt=list=>{let v=0;for(const t of list){const c=Math.round(((t-LAG)*sr-N/2)/H);let m=0;for(let j=Math.max(0,c-3);j<=Math.min(frames-1,c+3);j++)m=Math.max(m,env[j]);v+=m}return v/list.length};
   const even=[];for(let x=fit.phase;x<frames;x+=fit.period)even.push(at(x));
-  if(hitAt(even)>=hitAt(beats)*.9){beats=even;period=fit.period} // 빠르기가 변하는 곡은 박마다 잡은 값을 그대로 씀
+  // 곡의 어느 구간에서도 고른 간격이 잘 맞아야 함(중간에 빠르기가 조금 바뀌면 뒤로 갈수록 밀림)
+  const fits=(list,dp)=>{for(let k=0;k<8;k++){const lo=at(frames*k/8),hi=at(frames*(k+1)/8),part=l=>l.filter(t=>t>=lo&&t<hi);
+    const a=part(list),b=part(dp);if(b.length>=4&&hitAt(a)<hitAt(b)*.85)return false}return true};
+  const steady=hitAt(even)>=hitAt(beats)*.9&&fits(even,beats);
+  if(steady){beats=even;period=fit.period} // 빠르기가 변하는 곡은 박마다 잡은 값을 그대로 씀
+  // 타격 크기의 가운데값
+  const near=(x,t)=>{const c=Math.round(((t-LAG)*sr-N/2)/H);let v=0;for(let j=Math.max(0,c-3);j<=Math.min(frames-1,c+3);j++)v=Math.max(v,x[j]);return v};
+  const median=l=>l.length?l.slice().sort((a,b)=>a-b)[l.length>>1]:0,power=list=>median(list.map(t=>near(amp,t)));
+  // 1.5박을 한 박으로 잘못 잡은 경우: 1.5배 빠른 격자에도 타격이 충분히 실리면 그쪽이 진짜 박
+  if(60*fps/period*1.5<=210){const f=steadyGrid(env,period*2/3,frames),list=[];for(let x=f.phase;x<frames;x+=f.period)list.push(at(x));
+    if(power(list)>power(beats)*.6&&hitAt(list)>=hitAt(beats)*.9){beats=list;period=f.period}}
+  // 두 배로 잘못 잡은 경우: 빠른 곡으로 나왔는데 한 칸 걸러 타격이 훨씬 약하면 센 쪽만 남김
+  if(60*fps/period>=145){const two=[0,1].map(p=>beats.filter((t,i)=>i%2===p)),w=two.map(power);
+    if(Math.min(...w)<Math.max(...w)*.55){beats=two[w[1]>w[0]?1:0];period*=2}}
   // 엇박 바로잡기: 심벌·박수가 튀는 곡은 박이 반 박 밀려 잡힐 수 있어, 킥이 더 센 쪽을 정박으로 고름
   const punch=t=>{const c=Math.round(((t-LAG)*sr-N/2)/H);let v=0;for(let j=Math.max(0,c-3);j<=Math.min(frames-1,c+3);j++)v=Math.max(v,kick[j]);return v};
   let on=0,off=0;for(let i=0;i<beats.length-1;i++){on+=punch(beats[i]);off+=punch((beats[i]+beats[i+1])/2)}
@@ -365,12 +379,32 @@ async function analyze(buf,progress){
     const x=e.low?(Math.floor(e.pos/4)%2?.78:.22):clamp((ps[k]-pl)/((ph-pl)||1),0,1);
     return {t:e.t,pos:e.pos,pitch:x,len:gap>.45?Math.min(gap-.1,sus):sus>=.45&&!e.low?Math.min(sus,gap):Math.min(gap,.3),strong:e.v>=strongAt,soft:e.v<midAt};
   });
-  // 마디의 첫 박: 4박 중 저음이 가장 센 위치
-  const sum=[0,0,0,0];for(let b=0;b<beats.length;b++){const c=Math.round(((beats[b]-LAG)*sr-N/2)/H);if(c>1&&c<frames-2)sum[b%4]+=Math.max(L[c-1],L[c],L[c+1])}
-  const bar=sum.indexOf(Math.max(...sum));
+  // 마디의 첫 박: 화음이 바뀌는 자리를 가장 중요하게 보고, 저음이 센 정도를 함께 봄
+  const bar=downbeat(mono,sr,beats,beats.map(t=>near(L,t)));
   for(const e of events)e.acc=e.strong&&vs.length&&found[events.indexOf(e)].v>=accAt;
   progress(1);
   return {events,beats,bpm:Math.round(600/step)/10,bar,av:AV};
+}
+
+// 박마다 어떤 음들이 울리는지(12음) 구해, 화음이 가장 자주 바뀌는 위치를 마디의 첫 박으로 고름
+function downbeat(mono,sr,beats,low){
+  const N=8192,re=new Float32Array(N),im=new Float32Array(N),a=Math.ceil(60*N/sr),b=Math.floor(1200*N/sr);
+  const chroma=beats.map((t,i)=>{
+    const c=new Float64Array(12),from=Math.max(0,Math.round(t*sr)),n=Math.min(N,Math.round(((beats[i+1]||t+.5)-t)*sr),mono.length-from);
+    re.fill(0);im.fill(0);
+    for(let j=0;j<n;j++)re[j]=mono[from+j]*(.5-.5*Math.cos(2*Math.PI*j/n));
+    if(n>0){fft(re,im);for(let k=a;k<=b;k++)c[((Math.round(12*Math.log2(k*sr/N/440))%12)+12)%12]+=Math.hypot(re[k],im[k])}
+    return c;
+  });
+  const change=new Array(beats.length).fill(0);
+  for(let i=2;i<beats.length-1;i++){
+    let xy=0,xx=0,yy=0;
+    for(let k=0;k<12;k++){const x=chroma[i-2][k]+chroma[i-1][k],y=chroma[i][k]+chroma[i+1][k];xy+=x*y;xx+=x*x;yy+=y*y}
+    if(xx&&yy)change[i]=1-xy/Math.sqrt(xx*yy);
+  }
+  const share=x=>{const s=[0,0,0,0];for(let i=0;i<x.length;i++)s[i%4]+=x[i];const all=s[0]+s[1]+s[2]+s[3]||1;return s.map(v=>v*4/all)};
+  const c=share(change),l=share(low),score=c.map((v,i)=>v+l[i]*.5);
+  return score.indexOf(Math.max(...score));
 }
 
 // 타격 세기를 한 박 길이로 접어 겹쳤을 때 가장 뾰족해지는 간격과 시작 위치를 찾음
