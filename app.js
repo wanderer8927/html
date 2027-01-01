@@ -339,6 +339,14 @@ addEventListener('message', e => {
   $('view').classList.toggle('full', e.data.viewerFull);
 });
 
+// 앱 속 링크 열기. 앱 화면에서 바로 열면 가둔 상태가 이어져 사이트가 제대로 안 열려, 뷰어가 대신 엶
+addEventListener('message', async e => {
+  const url = e.data?.viewerOpen;
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url) || e.source !== tabs.get(current)?.frame.contentWindow) return;
+  const open = () => { const w = window.open(url, '_blank'); if (w) w.opener = null; return w; };
+  if (!open() && await ask(`이 링크를 열까요?\n${url}`, { ok: '열기' })) open();
+});
+
 // ── 키 입력 넘겨주기 ── 사진 보관함이 잠겨 있으면 화면을 누르지 않아도 바로 암호를 칠 수 있게 함
 function focusKeys() {
   const tab = tabs.get(current), now = document.activeElement;

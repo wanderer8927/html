@@ -25,9 +25,12 @@ h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 #q{margin:0 12px;width:auto}
 .quick{display:flex;align-items:flex-end;gap:8px;padding:0 12px 10px}
-.quick textarea{flex:1;min-width:0;height:44px;max-height:132px;font:16px/1.4 -apple-system,system-ui,sans-serif;padding:10px 12px}
+.quick textarea{flex:1;min-width:0;height:92px;max-height:220px;font:16px/1.4 -apple-system,system-ui,sans-serif;padding:10px 12px}
 .quick button{height:44px}
-li button.memo{display:block;white-space:normal}
+li .item.memo{display:block;white-space:normal}
+textarea.plain{font:16px/1.6 -apple-system,system-ui,sans-serif}
+.text a,#links a{color:var(--blue);overflow-wrap:anywhere}
+#links{display:flex;flex-direction:column;gap:6px;padding:0 4px 10px;max-height:30%;overflow:auto;flex:none}
 .memo .text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
 .memo.picked{background:color-mix(in srgb,var(--blue) 18%,transparent)}
 .bar{display:flex;align-items:center;justify-content:space-between}
@@ -39,7 +42,7 @@ li button.memo{display:block;white-space:normal}
 #msg.err{color:var(--red)}
 main{flex:1;overflow:auto;padding:0 12px calc(20px + env(safe-area-inset-bottom))}
 ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:12px;overflow:hidden}
-li button{display:flex;width:100%;align-items:center;gap:12px;text-align:left;color:var(--fg);padding:11px 14px;border-bottom:1px solid var(--line)}
+li .item{display:flex;cursor:pointer;width:100%;align-items:center;gap:12px;text-align:left;color:var(--fg);padding:11px 14px;border-bottom:1px solid var(--line)}
 .ext{flex:none;width:44px;height:44px;border-radius:10px;background:var(--bg);display:grid;place-items:center;font-size:11px;color:var(--sub);text-transform:uppercase}
 .name{display:block;overflow:hidden;text-overflow:ellipsis}
 .meta{display:block;font-size:12px;color:var(--sub)}
@@ -64,7 +67,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
 <body>
 <div class="page" id="list">
   <header><h1>파일함</h1><button id="bSet">설정</button><button id="bSync">새로고침</button><button id="bNew">새 파일</button><button id="bUp" class="fill">올리기</button></header>
-  <div class="quick"><textarea id="memo" rows="1" placeholder="메모 적고 Enter" enterkeyhint="send"></textarea><button id="bMemo" class="fill">저장</button></div>
+  <div class="quick"><textarea id="memo" rows="3" placeholder="메모"></textarea><button id="bMemo" class="fill">저장</button></div>
   <input id="q" type="search" placeholder="메모·파일 검색">
   <div class="bar"><div id="msg" role="status"></div><button id="bSel">선택</button></div>
   <main><ul id="items"></ul><div class="empty" id="empty"></div></main>
@@ -93,7 +96,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.05</div>
+  <div id="ver">v1.06</div>
 </dialog>
 <script>
 'use strict';
@@ -170,6 +173,34 @@ const ext = n => (n.includes('.') ? n.split('.').pop() : '').toLowerCase();
 // 빠른 메모는 저장한 시각을 이름으로 쓰는 txt 파일. 목록에는 이름 대신 내용을 보여 줌
 const MEMO = /^메모 (\d{4}-\d\d-\d\d) (\d\d)\.(\d\d)\.\d\d(?: \(\d+\))?\.txt$/;
 const texts = new Map();     // sha → 메모 글
+
+/* ── 링크 ── 글 속 주소를 바로 누를 수 있게 함 */
+const LINK = /(?<![@\w.\/-])(?:https?:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:com|net|org|kr|io|me|app|dev|co|gg|ly|be|tv)(?![a-z0-9.-]*[a-z0-9]))[^\s<>"'가-힣ㄱ-ㅎ]*/gi;
+function anchor(shownText) {
+  const a = document.createElement('a');
+  a.textContent = shownText;
+  a.href = /^https?:/i.test(shownText) ? shownText : 'https://' + shownText;
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.onclick = e => {
+    e.stopPropagation();
+    if (store.mode !== 'viewer') return;
+    e.preventDefault();                              // 뷰어 안에서는 뷰어가 대신 열어 줌
+    parent.postMessage({ viewerOpen: a.href }, '*');
+  };
+  return a;
+}
+const trimLink = u => u.replace(/[.,;:!?)\]}]+$/, '');
+function linked(text) {
+  const out = []; let from = 0;
+  for (const m of text.matchAll(LINK)) {
+    const u = trimLink(m[0]);
+    out.push(text.slice(from, m.index), anchor(u));
+    from = m.index + u.length;
+  }
+  out.push(text.slice(from));
+  return out;
+}
+const linkList = text => (text.match(LINK) || []).map(u => anchor(trimLink(u)));
 const clean = n => n.normalize('NFC').replace(/[\/\\\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
 
 /* ── GitHub ── */
@@ -276,7 +307,9 @@ function render() {
   $('selbar').hidden = !picked;
   if (picked) { $('bDelSel').disabled = !picked.size; $('bDelSel').textContent = picked.size ? `${picked.size}개 삭제` : '삭제'; }
   $('items').replaceChildren(...rows.map(f => {
-    const li = document.createElement('li'), b = document.createElement('button');
+    const li = document.createElement('li'), b = document.createElement('div');
+    b.className = 'item'; b.tabIndex = 0; b.setAttribute('role', 'button');
+    b.onkeydown = e => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } };
     const i = document.createElement('span'), g = document.createElement('span'), n = document.createElement('span'), m = document.createElement('span');
     i.className = 'ext'; i.textContent = ext(f.name).slice(0, 4) || '파일';
     g.className = 'grow'; n.className = 'name'; n.textContent = f.name;
@@ -285,8 +318,8 @@ function render() {
     const memo = MEMO.exec(f.name);
     if (memo) {
       const on = !!picked?.has(f.name);
-      b.className = on ? 'memo picked' : 'memo';
-      n.className = 'text'; n.textContent = memoText(f) ?? '(아직 받아 두지 않은 메모)';
+      b.className = on ? 'item memo picked' : 'item memo';
+      n.className = 'text'; n.replaceChildren(...linked(memoText(f) ?? '(아직 받아 두지 않은 메모)'));
       m.textContent = `${on ? '✓ ' : ''}${memo[1]} ${memo[2]}:${memo[3]}${drafts.has(f.name) ? ' · 올리기 대기' : ''}`;
       b.replaceChildren(n, m);
       if (picked) b.setAttribute('aria-pressed', on);
@@ -323,7 +356,8 @@ async function openFile(f) {
   const mine = ++opening;
   cur = { ...f, text: false, dirty: false, blob: null };
   $('list').hidden = true; $('doc').hidden = false;
-  $('title').textContent = f.name; $('body').replaceChildren(); dsay('불러오는 중…');
+  const isMemo = MEMO.test(f.name);
+  $('title').textContent = isMemo ? '메모' : f.name; $('bName').textContent = isMemo ? '제목 붙이기' : '이름 바꾸기'; $('body').replaceChildren(); dsay('불러오는 중…');
   for (const id of ['bSave', 'bName', 'bCopy', 'bDown', 'bDel']) $(id).disabled = true;
   try {
     const d = drafts.get(f.name);
@@ -340,8 +374,12 @@ async function openFile(f) {
       cur.crlf = text.includes('\r\n');
       const t = document.createElement('textarea');
       t.id = 'ed'; t.value = text; t.spellcheck = false; t.autocapitalize = 'off'; t.setAttribute('autocorrect', 'off');
-      t.oninput = () => { cur.dirty = true; $('bSave').disabled = false; dsay('저장하지 않은 수정이 있습니다.'); };
-      $('body').append(t);
+      if (isMemo) t.className = 'plain';
+      const links = document.createElement('div'); links.id = 'links';
+      const showLinks = () => { links.replaceChildren(...linkList(t.value)); links.hidden = !links.childElementCount; };
+      t.oninput = () => { cur.dirty = true; $('bSave').disabled = false; dsay('저장하지 않은 수정이 있습니다.'); showLinks(); };
+      showLinks();
+      $('body').append(links, t);
     } else {
       const kind = (type || '').split('/')[0];
       if (['image', 'audio', 'video'].includes(kind)) {
@@ -459,7 +497,7 @@ async function addMemo() {
 }
 $('bMemo').onclick = addMemo;
 $('memo').onkeydown = e => {
-  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey) || e.isComposing) return;
   e.preventDefault(); addMemo();
 };
 $('memo').oninput = e => { const t = e.target; t.style.height = ''; t.style.height = t.scrollHeight + 2 + 'px'; };
@@ -506,9 +544,11 @@ $('bDel').onclick = async () => {
 };
 $('bName').onclick = async () => {
   if (cur.dirty) return dsay('먼저 저장해 주세요.', true);
-  const asked = prompt('새 이름', cur.name);
+  const memo = MEMO.test(cur.name);
+  const asked = prompt(memo ? '제목' : '새 이름', memo ? '' : cur.name);
   if (asked === null) return;
-  const n = clean(asked);
+  let n = clean(asked);
+  if (n && memo && !ext(n)) n += '.txt';
   if (!n || n === cur.name) return;
   if (list.some(f => f.name === n)) return dsay('같은 이름의 파일이 있습니다.', true);
   const me = cur; dsay('이름 바꾸는 중…'); $('bName').disabled = true;
