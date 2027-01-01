@@ -106,3 +106,39 @@ function noticeViewer(used) {
 }
 addEventListener('online', () => updateApps(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) updateApps(); });
+
+// ── 켜 둔 채로 업데이트 ──
+// 보이는 동안 5분마다 새 버전을 확인. 새 뷰어를 받으면, 열린 앱이나 창이 없을 때 스스로 다시 열림
+// (열린 앱이 있으면 하던 것이 사라지지 않게 알림만 띄우고, 누르거나 탭을 모두 닫으면 적용)
+if ('serviceWorker' in navigator) {
+  let waiting = false, told = false;
+  const had = !!navigator.serviceWorker.controller; // 처음 설치할 때는 다시 열 필요 없음
+  const restart = () => {
+    // 잠금을 풀고 쓰던 중이면 다시 열 때 한 번은 잠그지 않음
+    try { if ($('lock').hidden) sessionStorage.setItem('hv-unlocked', '1'); } catch { /* 잠금 화면이 한 번 더 뜸 */ }
+    location.reload();
+  };
+  const idle = () => !tabs.size && !$('home').hidden && $('panel').hidden && $('folder').hidden && !updating &&
+    !document.querySelector('dialog[open]') && !$('dock').classList.contains('open') && !document.activeElement?.value;
+  const apply = () => {
+    if (!waiting) return;
+    if (idle()) { waiting = false; return restart(); }
+    if (told || !tabs.size) return;
+    told = true;
+    const toast = el('div', 'toast', '뷰어 새 버전이 있어요');
+    const now = el('button', '', '지금 적용');
+    now.onclick = restart;
+    toast.append(now);
+    $('toasts').append(toast);
+  };
+  const check = () => {
+    if (document.hidden || !navigator.onLine) return;
+    navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
+    if (db) updateApps();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { waiting = true; apply(); } });
+  setInterval(check, 5 * 60000);
+  setInterval(apply, 5000);
+  addEventListener('online', check);
+  document.addEventListener('visibilitychange', () => { check(); apply(); });
+}
