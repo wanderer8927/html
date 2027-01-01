@@ -151,21 +151,6 @@ const Sky = (() => {
     (.7 - .55 * Math.sign(alt) * Math.sqrt(Math.abs(Math.sin(alt)))) * H
   ];
 
-  // 해·달이 아이콘이나 검색창에 가리면 가장 가까운 빈 하늘로 비켜 그림 (산 높이에 있을 때는 그대로)
-  function unhide([x, y], r) {
-    if (y > H * .54) return [x, y];
-    const box = cv.getBoundingClientRect(), k = W / (box.width || 1);
-    const blocks = [...document.querySelectorAll('#list .open, #home .tools')].map(e => e.getBoundingClientRect()).filter(b => b.width);
-    const hit = (px, py) => blocks.some(b => px + r > (b.left - box.left) * k && px - r < (b.right - box.left) * k &&
-      py + r > (b.top - box.top) * k && py - r < (b.bottom - box.top) * k);
-    if (!hit(x, y)) return [x, y];
-    for (let far = r / 2; far < Math.max(W, H); far += r / 2) for (let i = 0; i < 24; i++) {
-      const px = x + far * Math.cos(i * Math.PI / 12), py = y + far * Math.sin(i * Math.PI / 12);
-      if (px > r && px < W - r && py > r && py < H * .54 && !hit(px, py)) return [px, py];
-    }
-    return [x, y];
-  }
-
   // 하늘·해·달·산은 1분에 한 번만 다시 그림
   function paint(now = new Date()) {
     const m = now.getHours() * 60 + now.getMinutes(), p = palette(m, sunTimes(now));
@@ -182,7 +167,7 @@ const Sky = (() => {
     const d = days(now.getTime()), sunBody = sunAt(d), moonBody = moonAt(d);
     const sunPos = horizon(d, sunBody), moonPos = horizon(d, moonBody);
     if (sunPos.alt > -4 * RAD) {
-      const [x, y] = unhide(spot(sunPos), size * .042), low = 1 - Math.min(1, Math.max(0, Math.sin(sunPos.alt) * 2.5)); // 지평선에 가까울수록 붉게
+      const [x, y] = spot(sunPos), low = 1 - Math.min(1, Math.max(0, Math.sin(sunPos.alt) * 2.5)); // 지평선에 가까울수록 붉게
       const color = mix('#fffbea', '#ffc890', low ** 2);
       const glow = c.createRadialGradient(x, y, 0, x, y, size * (.2 + .25 * low));
       glow.addColorStop(0, color + 'b0'); glow.addColorStop(1, color + '00');
@@ -197,7 +182,7 @@ const Sky = (() => {
       const limb = Math.atan2(Math.cos(sunBody.dec) * Math.sin(da),
         Math.sin(sunBody.dec) * Math.cos(moonBody.dec) - Math.cos(sunBody.dec) * Math.sin(moonBody.dec) * Math.cos(da));
       const q = Math.atan2(Math.sin(moonPos.H), Math.tan(PLACE.lat * RAD) * Math.cos(moonBody.dec) - Math.sin(moonBody.dec) * Math.cos(moonPos.H));
-      moon(c, ...unhide(spot({ alt, az: moonPos.az }), size * .036), size * .036, phase, p.star, q - limb - Math.PI / 2);
+      moon(c, ...spot({ alt, az: moonPos.az }), size * .036, phase, p.star, q - limb - Math.PI / 2);
     }
 
     c = front.getContext('2d');
@@ -261,8 +246,6 @@ const Sky = (() => {
   new ResizeObserver(() => {
     if (on && cv.clientWidth && cv.clientHeight && shown !== cv.clientWidth + 'x' + cv.clientHeight) { build(); paint(); }
   }).observe($('sky'));
-  // 아이콘이 바뀌면 다시 자리를 잡음
-  new MutationObserver(() => { if (on) requestAnimationFrame(() => { if (on) paint(); }); }).observe($('list'), { childList: true });
   return { start, stop };
 })();
 
