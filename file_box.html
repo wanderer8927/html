@@ -24,6 +24,12 @@ h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 .fill{background:var(--blue);color:#fff;border-radius:10px;padding:9px 14px}
 input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 #q{margin:0 12px;width:auto}
+.quick{display:flex;align-items:flex-end;gap:8px;padding:0 12px 10px}
+.quick textarea{flex:1;min-width:0;height:44px;max-height:132px;font:16px/1.4 -apple-system,system-ui,sans-serif;padding:10px 12px}
+.quick button{height:44px}
+li button.memo{display:block;white-space:normal}
+.memo .text{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.memo.picked{background:color-mix(in srgb,var(--blue) 18%,transparent)}
 .bar{display:flex;align-items:center;justify-content:space-between}
 .bar button{font-size:14px}
 .foot{padding:4px 12px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
@@ -57,8 +63,9 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
 </head>
 <body>
 <div class="page" id="list">
-  <header><h1>파일함</h1><button id="bSet">설정</button><button id="bSync">새로고침</button><button id="bNew">새 메모</button><button id="bUp" class="fill">올리기</button></header>
-  <input id="q" type="search" placeholder="파일 검색">
+  <header><h1>파일함</h1><button id="bSet">설정</button><button id="bSync">새로고침</button><button id="bNew">새 파일</button><button id="bUp" class="fill">올리기</button></header>
+  <div class="quick"><textarea id="memo" rows="1" placeholder="메모 적고 Enter" enterkeyhint="send"></textarea><button id="bMemo" class="fill">저장</button></div>
+  <input id="q" type="search" placeholder="메모·파일 검색">
   <div class="bar"><div id="msg" role="status"></div><button id="bSel">선택</button></div>
   <main><ul id="items"></ul><div class="empty" id="empty"></div></main>
   <div class="bar foot" id="selbar" hidden><button id="bAll">전체 선택</button><button id="bDelSel" disabled>삭제</button></div>
@@ -86,7 +93,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.04</div>
+  <div id="ver">v1.05</div>
 </dialog>
 <script>
 'use strict';
@@ -160,6 +167,9 @@ const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? '
 const dsay = (t, err) => { $('dmsg').textContent = t; $('dmsg').style.color = err ? 'var(--red)' : 'var(--sub)'; };
 const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const ext = n => (n.includes('.') ? n.split('.').pop() : '').toLowerCase();
+// 빠른 메모는 저장한 시각을 이름으로 쓰는 txt 파일. 목록에는 이름 대신 내용을 보여 줌
+const MEMO = /^메모 (\d{4}-\d\d-\d\d) (\d\d)\.(\d\d)\.\d\d(?: \(\d+\))?\.txt$/;
+const texts = new Map();     // sha → 메모 글
 const clean = n => n.normalize('NFC').replace(/[\/\\\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
 
 /* ── GitHub ── */
@@ -198,6 +208,7 @@ async function upload(name, blob, sha) {
   const out = await gh(at(name), { method: 'PUT', body: { message: (sha ? '수정: ' : '추가: ') + name, content: await b64(blob), sha: sha || undefined } });
   const f = { name, sha: out.content.sha, size: blob.size };
   list = list.filter(x => x.name !== name).concat(f);
+  if (MEMO.test(name)) texts.set(f.sha, await blob.text());
   await keep(f.sha, blob); await saveList();
   return f;
 }
@@ -232,6 +243,11 @@ async function doSync() {
       drafts.delete(name); await store.del('draft:' + name);
     }
     await saveList();
+    for (const f of list) {                          // 메모는 목록에 내용이 보이도록 받아 둠
+      if (!MEMO.test(f.name)) continue;
+      if (!blobs.has(f.sha)) await keep(f.sha, await gh('/git/blobs/' + f.sha, { raw: true }));
+    }
+    await readMemos();
     const live = new Set(list.map(f => f.sha));      // 안 쓰는 저장본 정리
     for (const sha of [...blobs.keys()]) if (!live.has(sha)) { blobs.delete(sha); store.del('blob:' + sha).catch(() => {}); }
     say(conflicts ? `두 곳에서 고친 파일 ${conflicts}개는 '충돌 사본'으로 따로 올렸습니다.` : `최신 상태 · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`);
@@ -242,11 +258,17 @@ async function doSync() {
 }
 
 /* ── 목록 ── */
+async function readMemos() {
+  for (const f of list) if (MEMO.test(f.name) && !texts.has(f.sha) && blobs.has(f.sha)) texts.set(f.sha, await blobs.get(f.sha).text());
+}
+const memoText = f => drafts.has(f.name) ? drafts.get(f.name).text : texts.get(f.sha);
 function render() {
   const q = $('q').value.trim().toLowerCase();
   const names = new Map(list.map(f => [f.name, f]));
   for (const [name, d] of drafts) if (!names.has(name)) names.set(name, { name, sha: null, size: new Blob([d.text]).size });
-  const rows = [...names.values()].filter(f => f.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  // 메모는 위에 최신 것부터, 파일은 그 아래 이름순
+  const rows = [...names.values()].filter(f => (f.name + '\n' + (MEMO.test(f.name) && memoText(f) || '')).toLowerCase().includes(q))
+    .sort((a, b) => MEMO.test(b.name) - MEMO.test(a.name) || (MEMO.test(a.name) ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'ko')));
   shown = rows.map(f => f.name);
   if (picked) for (const n of [...picked]) if (!names.has(n)) picked.delete(n);
   $('bSel').textContent = picked ? '취소' : '선택';
@@ -260,7 +282,15 @@ function render() {
     g.className = 'grow'; n.className = 'name'; n.textContent = f.name;
     m.className = 'meta'; m.textContent = fmt(f.size) + (drafts.has(f.name) ? ' · 올리기 대기' : blobs.has(f.sha) ? ' · 오프라인 가능' : '');
     g.append(n, m); b.append(i, g); li.append(b);
-    if (picked) {
+    const memo = MEMO.exec(f.name);
+    if (memo) {
+      const on = !!picked?.has(f.name);
+      b.className = on ? 'memo picked' : 'memo';
+      n.className = 'text'; n.textContent = memoText(f) ?? '(아직 받아 두지 않은 메모)';
+      m.textContent = `${on ? '✓ ' : ''}${memo[1]} ${memo[2]}:${memo[3]}${drafts.has(f.name) ? ' · 올리기 대기' : ''}`;
+      b.replaceChildren(n, m);
+      if (picked) b.setAttribute('aria-pressed', on);
+    } else if (picked) {
       const on = picked.has(f.name);
       if (on) { i.classList.add('on'); i.textContent = '✓'; }
       b.setAttribute('aria-pressed', on);
@@ -274,7 +304,7 @@ function render() {
   }));
   $('items').hidden = !rows.length;
   $('empty').hidden = !!rows.length;
-  $('empty').textContent = !conf ? '설정에서 GitHub를 연결해 주세요.' : q ? '검색 결과가 없습니다.' : '아직 파일이 없습니다. 올리기를 눌러 추가하세요.';
+  $('empty').textContent = !conf ? '설정에서 GitHub를 연결해 주세요.' : q ? '검색 결과가 없습니다.' : '아직 아무것도 없습니다. 위 칸에 메모를 적거나 올리기로 파일을 추가하세요.';
 }
 
 /* ── 파일 열기·수정 ── */
@@ -411,6 +441,29 @@ async function removePicked() {
   say(bad.length ? bad.join(' / ') : `${done}개를 삭제했습니다.`, bad.length > 0);
 }
 
+/* ── 빠른 메모 ── 이 기기에 먼저 저장하고 이어서 올림 */
+async function addMemo() {
+  const box = $('memo'), text = box.value.trim();
+  if (!text) return;
+  if (!conf) return openSettings();
+  const now = new Date();
+  const name = freeName(`메모 ${now.toLocaleDateString('sv')} ${now.toTimeString().slice(0, 8).replace(/:/g, '.')}.txt`);
+  const draft = { text, base: null };
+  drafts.set(name, draft);
+  box.value = ''; box.style.height = '';
+  render();
+  try { await store.put('draft:' + name, draft); }
+  catch (e) { say('이 기기에 보관하지 못했습니다. 올라갈 때까지 창을 닫지 마세요.', true); }
+  await syncing;                                     // 먼저 하던 불러오기가 끝난 뒤에 올림
+  sync();
+}
+$('bMemo').onclick = addMemo;
+$('memo').onkeydown = e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault(); addMemo();
+};
+$('memo').oninput = e => { const t = e.target; t.style.height = ''; t.style.height = t.scrollHeight + 2 + 'px'; };
+
 /* ── 버튼 ── */
 $('bSel').onclick = () => { picked = picked ? null : new Set(); render(); };
 $('bAll').onclick = () => { const all = shown.every(n => picked.has(n)); for (const n of shown) all ? picked.delete(n) : picked.add(n); render(); };
@@ -517,6 +570,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
       else if (k.startsWith('blob:')) blobs.set(k.slice(5), v);
       else if (k.startsWith('draft:')) drafts.set(k.slice(6), v);
     }
+    await readMemos();
   } catch (e) { say('이 기기의 저장 내용을 읽지 못했습니다.', true); }
   render();
   sync();
