@@ -108,7 +108,7 @@ addEventListener('online', () => updateApps(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && db) updateApps(); });
 
 // ── 켜 둔 채로 업데이트 ──
-// 보이는 동안 5분마다 새 버전을 확인. 새 뷰어를 받으면, 열린 앱이나 창이 없을 때 스스로 다시 열림
+// 보이는 동안 1분마다 새 버전을 확인 (앱 파일은 업데이트 기록이 바뀌었을 때만 다시 받음). 새 뷰어를 받으면, 열린 앱이나 창이 없을 때 스스로 다시 열림
 // (열린 앱이 있으면 하던 것이 사라지지 않게 알림만 띄우고, 누르거나 탭을 모두 닫으면 적용)
 if ('serviceWorker' in navigator) {
   let waiting = false, told = false;
@@ -131,13 +131,20 @@ if ('serviceWorker' in navigator) {
     toast.append(now);
     $('toasts').append(toast);
   };
-  const check = () => {
+  let log = null; // 마지막으로 본 업데이트 기록
+  const check = async () => {
     if (document.hidden || !navigator.onLine) return;
     navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
-    if (db) updateApps();
+    try {
+      const next = await fresh('history.json');
+      if (next === log || !db) return;
+      const start = Date.now();
+      await updateApps(true);
+      if (checkedAt >= start) log = next; // 못 받았으면 다음에 다시
+    } catch { /* 다음에 다시 */ }
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { waiting = true; apply(); } });
-  setInterval(check, 5 * 60000);
+  setInterval(check, 60000);
   setInterval(apply, 5000);
   addEventListener('online', check);
   document.addEventListener('visibilitychange', () => { check(); apply(); });
