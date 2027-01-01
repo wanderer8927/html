@@ -25,6 +25,7 @@ h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:elli
 input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 #q{margin:0 12px;width:auto}
 li .item.memo{display:block;white-space:normal}
+.memo .title{display:block;margin-bottom:2px;overflow-wrap:anywhere}
 textarea.plain{font:16px/1.6 -apple-system,system-ui,sans-serif}
 .text a,#links a{color:var(--blue);overflow-wrap:anywhere}
 #links{display:flex;flex-direction:column;gap:6px;padding:0 4px 10px;max-height:30%;overflow:auto;flex:none}
@@ -111,7 +112,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.08</div>
+  <div id="ver">v1.09</div>
 </dialog>
 <script>
 'use strict';
@@ -185,8 +186,14 @@ const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? '
 const dsay = (t, err) => { $('dmsg').textContent = t; $('dmsg').style.color = err ? 'var(--red)' : 'var(--sub)'; };
 const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 const ext = n => (n.includes('.') ? n.split('.').pop() : '').toLowerCase();
-// 빠른 메모는 저장한 시각을 이름으로 쓰는 txt 파일. 목록에는 이름 대신 내용을 보여 줌
-const MEMO = /^메모 (\d{4}-\d\d-\d\d) (\d\d)\.(\d\d)\.\d\d(?: \(\d+\))?\.txt$/;
+// 메모는 txt 파일. 새 메모는 이름 앞에 쓴 시각을 넣고 뒤에 제목을 붙임. 화면에는 시각과 .txt 를 빼고 보여 줌
+const MEMO = /^메모 (\d{4}-\d\d-\d\d) (\d\d)\.(\d\d)\.(\d\d)(?: \(\d+\))?(?: (.*))?\.txt$/;
+const isText = n => ext(n) === 'txt';
+const titleOf = n => { const m = MEMO.exec(n); return m ? m[5] || '' : n.replace(/\.txt$/i, ''); };
+const stamp = d => `${d.toLocaleDateString('sv')} ${d.toTimeString().slice(0, 8)}`;
+let times = {};              // 이름에 시각이 없는 txt 의 마지막 저장 시각
+const stampOf = n => { const m = MEMO.exec(n); return m ? `${m[1]} ${m[2]}:${m[3]}:${m[4]}` : times[n] || ''; };
+const memoName = (when, title) => `메모 ${when.replace(/:/g, '.')}${title ? ' ' + title : ''}.txt`;
 const texts = new Map();     // sha → 메모 글
 
 /* ── 링크 ── 글 속 주소를 바로 누를 수 있게 함 */
@@ -365,7 +372,8 @@ async function upload(name, blob, sha) {
   const out = await gh(at(name), { method: 'PUT', body: { message: (sha ? '수정: ' : '추가: ') + name, content: await b64(blob), sha: sha || undefined } });
   const f = { name, sha: out.content.sha, size: blob.size };
   list = list.filter(x => x.name !== name).concat(f);
-  if (MEMO.test(name)) texts.set(f.sha, await blob.text());
+  if (isText(name)) texts.set(f.sha, await blob.text());
+  if (isText(name) && !MEMO.test(name)) { times[name] = stamp(new Date()); await store.put('times', times).catch(() => {}); }
   await keep(f.sha, blob); await saveList();
   return f;
 }
@@ -402,11 +410,18 @@ async function doSync() {
     }
     await saveList();
     for (const f of list) {                          // 메모는 목록에 내용이 보이도록 받아 둠
-      if (!MEMO.test(f.name)) continue;
+      if (!isText(f.name) || f.size > CACHE_MAX) continue;
       if (!blobs.has(f.sha)) await keep(f.sha, await gh('/git/blobs/' + f.sha, { raw: true }));
     }
     await readMemos();
-    for (const f of list) if (MEMO.test(f.name)) for (const a of parse(texts.get(f.sha) || '').photos) if (!isFile(a)) await photo(a).catch(() => {});
+    for (const f of list) if (isText(f.name) && !MEMO.test(f.name) && !times[f.name]) {
+      try {
+        const [c] = await gh(`/commits?path=files/${encodeURIComponent(f.name)}&per_page=1`);
+        times[f.name] = stamp(new Date(c.commit.committer.date));
+      } catch (e) {}
+    }
+    await store.put('times', times).catch(() => {});
+    for (const f of list) if (isText(f.name)) for (const a of parse(texts.get(f.sha) || '').photos) if (!isFile(a)) await photo(a).catch(() => {});
     const live = new Set(list.map(f => f.sha));      // 안 쓰는 저장본 정리
     for (const sha of [...blobs.keys()]) if (!live.has(sha)) { blobs.delete(sha); store.del('blob:' + sha).catch(() => {}); }
     say(conflicts ? `두 곳에서 고친 파일 ${conflicts}개는 '충돌 사본'으로 따로 올렸습니다.` : `최신 상태 · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`);
@@ -418,7 +433,7 @@ async function doSync() {
 
 /* ── 목록 ── */
 async function readMemos() {
-  for (const f of list) if (MEMO.test(f.name) && !texts.has(f.sha) && blobs.has(f.sha)) texts.set(f.sha, await blobs.get(f.sha).text());
+  for (const f of list) if (isText(f.name) && !texts.has(f.sha) && blobs.has(f.sha)) texts.set(f.sha, await blobs.get(f.sha).text());
 }
 const memoText = f => drafts.has(f.name) ? drafts.get(f.name).text : texts.get(f.sha);
 function render() {
@@ -426,8 +441,8 @@ function render() {
   const names = new Map(list.map(f => [f.name, f]));
   for (const [name, d] of drafts) if (!names.has(name)) names.set(name, { name, sha: null, size: new Blob([d.text]).size });
   // 메모는 위에 최신 것부터, 파일은 그 아래 이름순
-  const rows = [...names.values()].filter(f => (f.name + '\n' + (MEMO.test(f.name) && parse(memoText(f) || '').body || '')).toLowerCase().includes(q))
-    .sort((a, b) => MEMO.test(b.name) - MEMO.test(a.name) || (MEMO.test(a.name) ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name, 'ko')));
+  const rows = [...names.values()].filter(f => (isText(f.name) ? titleOf(f.name) + '\n' + parse(memoText(f) || '').body : f.name).toLowerCase().includes(q))
+    .sort((a, b) => isText(b.name) - isText(a.name) || (isText(a.name) && stampOf(b.name).localeCompare(stampOf(a.name))) || a.name.localeCompare(b.name, 'ko'));
   shown = rows.map(f => f.name);
   if (picked) for (const n of [...picked]) if (!names.has(n)) picked.delete(n);
   $('bSel').textContent = picked ? '취소' : '선택';
@@ -443,14 +458,15 @@ function render() {
     g.className = 'grow'; n.className = 'name'; n.textContent = f.name;
     m.className = 'meta'; m.textContent = fmt(f.size) + (drafts.has(f.name) ? ' · 올리기 대기' : blobs.has(f.sha) ? ' · 오프라인 가능' : '');
     g.append(n, m); b.append(i, g); li.append(b);
-    const memo = MEMO.exec(f.name);
-    if (memo) {
+    if (isText(f.name)) {
       const on = !!picked?.has(f.name);
       b.className = on ? 'item memo picked' : 'item memo';
       const { body, photos } = parse(memoText(f) ?? '(아직 받아 두지 않은 메모)');
       n.className = 'text'; n.replaceChildren(...linked(body)); n.hidden = !body.trim();
-      m.textContent = `${on ? '✓ ' : ''}${memo[1]} ${memo[2]}:${memo[3]}${drafts.has(f.name) ? ' · 올리기 대기' : ''}`;
+      m.textContent = [(on ? '✓ ' : '') + stampOf(f.name).slice(0, 16), drafts.has(f.name) ? '올리기 대기' : ''].filter(Boolean).join(' · ');
       b.replaceChildren(n, m);
+      const title = titleOf(f.name);
+      if (title) { const h = document.createElement('strong'); h.className = 'title'; h.textContent = title; b.prepend(h); }
       const pics = photos.filter(a => !isFile(a)), files = photos.filter(isFile);
       if (pics.length) {
         const t = document.createElement('div'); t.className = 'thumbs';
@@ -492,12 +508,15 @@ async function asText(blob) {
 }
 
 let opening = 0;
+function showName(name, isNew) {
+  const text = isText(name), title = text && titleOf(name);
+  $('title').textContent = text ? title || (isNew ? '새 메모' : '메모') : name;
+  $('bName').textContent = text ? (title ? '제목 바꾸기' : '제목 붙이기') : '이름 바꾸기';
+}
 function showDoc(f) {
   cur = { ...f, text: false, dirty: false, blob: null, photos: [], had: [], added: [] };
   $('list').hidden = true; $('doc').hidden = false;
-  const isMemo = MEMO.test(f.name);
-  $('title').textContent = f.isNew ? '새 메모' : isMemo ? '메모' : f.name;
-  $('bName').textContent = isMemo ? '제목 붙이기' : '이름 바꾸기';
+  showName(f.name, f.isNew);
   $('body').replaceChildren(); dsay('');
   for (const id of ['bDown', 'bDel']) $(id).hidden = !!f.isNew;
   for (const id of ['bSave', 'bCopy', 'bPhoto']) $(id).hidden = false;
@@ -614,7 +633,7 @@ async function openFile(f) {
 function newMemo() {
   const now = new Date();
   opening++;
-  showDoc({ name: freeName(`메모 ${now.toLocaleDateString('sv')} ${now.toTimeString().slice(0, 8).replace(/:/g, '.')}.txt`), sha: null, size: 0, isNew: true });
+  showDoc({ name: freeName(memoName(stamp(now), '')), sha: null, size: 0, isNew: true });
   for (const id of ['bName', 'bCopy', 'bPhoto']) $(id).disabled = false;
   $('bSave').disabled = true;
   editor('');
@@ -669,7 +688,7 @@ async function save() {
         const to = freeName(me.name, '충돌 사본');
         const f = await upload(to, new Blob([text]), null);
         drafts.delete(me.name); await store.del('draft:' + me.name);
-        Object.assign(me, f, { blob: new Blob([text]) }); $('title').textContent = to;
+        Object.assign(me, f, { blob: new Blob([text]) }); showName(to);
         dsay(`다른 기기에서 먼저 고친 파일이라 '${to}'(으)로 따로 저장했습니다.`, true);
         return;
       } catch (e2) { e = e2; }
@@ -738,10 +757,10 @@ $('bCopy').onclick = async () => {
   catch (e) { $('ed').select(); dsay('전체를 선택했습니다. 복사를 눌러 주세요.'); }
 };
 $('bDown').onclick = () => {
-  saveAs(cur.text ? new Blob([$('ed').value]) : cur.blob, cur.name);
+  saveAs(cur.text ? new Blob([$('ed').value]) : cur.blob, isText(cur.name) && titleOf(cur.name) ? titleOf(cur.name) + '.txt' : cur.name);
 };
 $('bDel').onclick = async () => {
-  if (!await ask(MEMO.test(cur.name) ? '이 메모를 삭제할까요?' : `'${cur.name}' 파일을 삭제할까요?`, { ok: '삭제', danger: true })) return;
+  if (!await ask(!isText(cur.name) ? `'${cur.name}' 파일을 삭제할까요?` : titleOf(cur.name) ? `'${titleOf(cur.name)}' 메모를 삭제할까요?` : '이 메모를 삭제할까요?', { ok: '삭제', danger: true })) return;
   dsay('삭제 중…');
   const ids = [...new Set([...cur.had, ...cur.photos])];
   try { await remove(cur); closeDoc(); say('삭제했습니다.'); await dropPhotos(ids); }
@@ -749,13 +768,16 @@ $('bDel').onclick = async () => {
 };
 $('bName').onclick = async () => {
   if (cur.dirty && !cur.isNew) return dsay('먼저 저장해 주세요.', true);
-  const memo = MEMO.test(cur.name), me = cur;
-  const asked = await ask(memo ? '제목' : '새 이름', { input: memo ? '' : cur.name });
-  if (asked === null) return;
+  const memo = isText(cur.name), me = cur;
+  const asked = await ask(memo ? '제목' : '새 이름', { input: memo ? titleOf(cur.name) : cur.name });
+  if (asked === null || cur !== me) return;
   let n = clean(asked);
-  if (n && memo && !ext(n)) n += '.txt';
-  if (!n || n === cur.name || cur !== me) return;
-  if (me.isNew) { me.name = freeName(n); $('title').textContent = me.name; return; }
+  if (memo) {
+    const when = stampOf(me.name);                    // 처음 쓴 시각은 그대로 둠
+    n = when ? memoName(when, n) : n && n + '.txt';
+  }
+  if (!n || n === me.name) return;
+  if (me.isNew) { me.name = freeName(n); showName(me.name, true); return; }
   if (list.some(f => f.name === n)) return dsay('같은 이름의 파일이 있습니다.', true);
   dsay('이름 바꾸는 중…'); $('bName').disabled = true;
   try {
@@ -790,7 +812,7 @@ $('bConnect').onclick = async () => {
 };
 async function wipe() {
   for (const k of (await store.all()).keys()) await store.del(k);
-  list = []; blobs.clear(); drafts.clear(); pend.clear(); atts.clear(); texts.clear(); conf = null;
+  list = []; blobs.clear(); drafts.clear(); pend.clear(); atts.clear(); texts.clear(); times = {}; conf = null;
 }
 $('bForget').onclick = async () => {
   if (!await ask(drafts.size || pend.size ? '아직 올리지 못한 수정이 사라집니다. 연결을 해제할까요?' : '이 기기에서 연결을 해제할까요? GitHub의 파일은 남습니다.', { ok: '해제', danger: true })) return;
@@ -813,6 +835,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
     for (const [k, v] of await store.all()) {
       if (k === 'conf') conf = v;
       else if (k === 'list') list = v;
+      else if (k === 'times') times = v;
       else if (k.startsWith('blob:')) blobs.set(k.slice(5), v);
       else if (k.startsWith('draft:')) drafts.set(k.slice(6), v);
       else if (k.startsWith('att:')) atts.set(k.slice(4), v);
