@@ -8,7 +8,7 @@ KST = datetime.timezone(datetime.timedelta(hours=9))
 APPS = {'index.html': 'Viewer', 'Terminal.html': 'Terminal', 'file_box.html': '파일함',
         'moon_dash.html': 'Moon Dash', 'line_drop.html': 'Line_Drop', 'mathemia.html': 'MATHEMIA',
         'music-player.html': '음악 플레이어', 'photo_box.html': '사진 보관함', 'starlight_beat.html': 'Starlight Beat',
-        'terminal_dojo.html': '터미널 훈련소', 'tongtong_run.html': 'tongtong_run'}
+        'space_shooting.html': 'space_shooting', 'terminal_dojo.html': '터미널 훈련소', 'tongtong_run.html': 'tongtong_run'}
 VIEWER = [r'id=["\']viewerVer["\'][^>]*>\s*v([\d.]+)', r"html-viewer-v([\d.]+)"]
 APP = [r'<meta\s+name=["\'](?:app-)?version["\']\s+content=["\']v?([\d.]+)',
        r'\b(?:APP_)?VERSION\s*=\s*["\']v?([\d.]+)["\']', r'\bid=["\']ver["\'][^>]*>\s*v([\d.]+)\s*<',
