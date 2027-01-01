@@ -534,6 +534,26 @@ async function dropOrphanFiles() {
   for (const id of gone) await dropFiles(id);
 }
 
+// 파일함에 넣어 둔 GitHub 연결 정보는 저장소에 올라간 것과 내용이 똑같은 Remote 앱에만 넘겨 줌
+addEventListener('message', async e => {
+  const m = e.data;
+  const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);
+  if (!tab || !m || m.viewerRemote !== 1) return;
+  const win = e.source;
+  let conf = null, stale = false;
+  try {
+    const official = await fresh('remote.html');
+    if (same(tab.rec.html, official)) {
+      for (const rec of await load()) {
+        if (rec.source !== 'file_box.html' && !/file[ _-]?box/i.test(rec.fileName || rec.name)) continue;
+        conf = await req(appFiles('readonly').get([rec.id, 'conf'])) || null;
+        if (conf) break;
+      }
+    } else stale = true;
+  } catch { /* 인터넷이 없으면 직접 연결만 */ }
+  win.postMessage({ viewerRemote: 1, conf, stale }, '*');
+});
+
 addEventListener('message', async e => {
   const m = e.data;
   const tab = [...tabs.values()].find(t => e.source === t.frame.contentWindow);
