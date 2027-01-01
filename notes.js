@@ -533,7 +533,7 @@ async function makeBackup() {
     if (!ids.has(id) || typeof value?.token === 'string') return;
     appfiles.push([id, name, pack(value, parts)]);
   });
-  const head = new Blob([JSON.stringify({ app: 'html-viewer', version: 2, files: apps, notes: groups, wallpaper: wall,
+  const head = new Blob([JSON.stringify({ app: 'html-viewer', version: 2, files: apps, notes: groups, wallpaper: wall, theme,
     dirs: await loadDirs(), termDirs: await loadTermDirs(), appfiles, sizes: parts.map(p => p.size) })]);
   const name = `html-viewer-backup-${new Date().toLocaleDateString('sv')}.json`;
   return new File([MAGIC, `${head.size}\n`, head, ...parts], name, { type: 'application/json' });
@@ -683,6 +683,11 @@ async function restore(f) {
   if (Array.isArray(data.termDirs)) {
     const dirs = await loadTermDirs();
     await saveTermDirs([...dirs, ...data.termDirs.filter(d => d && d.id && d.name && !dirs.some(x => x.id === d.id))]);
+  }
+  if (data.theme === 'light' || data.theme === 'dark' || data.theme === 'auto') {
+    theme = data.theme;
+    try { localStorage.setItem('hv-theme', theme); } catch {}
+    applyWall();
   }
   if (data.wallpaper) await setWall(data.wallpaper);
   await render();

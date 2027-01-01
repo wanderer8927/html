@@ -93,18 +93,24 @@ const Sky = (() => {
     shown = cv.clientWidth + 'x' + cv.clientHeight;
     for (const c of [cv, back, front]) { c.width = W; c.height = H; }
     const rnd = random(7);
-    stars = Array.from({ length: 700 }, () => [rnd() * W, rnd() * H * .62, (rnd() * 1.1 + .4) * k, rnd() * .65 + .25]);
+    // 별은 화면 넓이에 맞춰 (작은 화면에 빽빽하지 않게)
+    const many = Math.round(Math.min(700, Math.max(220, cv.clientWidth * cv.clientHeight / 1380)));
+    // 늘 700개를 뽑고 앞에서부터 씀: 뒤에 만드는 산 모양이 기기마다 달라지지 않음
+    stars = Array.from({ length: 700 }, () => [rnd() * W, rnd() * H * .62, (rnd() * 1.1 + .4) * k, rnd() * .65 + .25]).slice(0, many);
+    // 세로 화면에서도 산이 눌리지 않게, 가로로 넓은 풍경을 그려 가운데를 보여 줌
+    const S = Math.max(W, Math.round(H * 1.35));
     ridges = [[5, .08, .62], [4, .07, .70], [6, .05, .79], [9, .03, .89]].map(([n, amp, base]) => {
-      const y = new Float32Array(W).fill(base * H);
+      const y = new Float32Array(S).fill(base * H);
       for (let o = 0; o < 6; o++) {
-        const count = Math.max(1, Math.round(n * 2 ** o * W / Math.max(W, H)));
+        const count = n * 2 ** o;
         const pts = Array.from({ length: count + 1 }, () => rnd() * 2 - 1);
-        for (let x = 0; x < W; x++) {
-          const p = x / W * count, i = Math.floor(p);
+        for (let x = 0; x < S; x++) {
+          const p = x / S * count, i = Math.floor(p);
           y[x] += (pts[i] + (pts[Math.min(i + 1, count)] - pts[i]) * (p - i)) * amp * H / 1.9 ** o;
         }
       }
-      return { y, top: (base - amp) * H };
+      const left = (S - W) >> 1;
+      return { y: y.subarray(left, left + W), top: (base - amp) * H };
     });
     puffs = Array.from({ length: 3 }, () => {
       const list = Array.from({ length: 14 }, (_, i) => {
@@ -148,7 +154,7 @@ const Sky = (() => {
   // 하늘·해·달·산은 1분에 한 번만 다시 그림
   function paint(now = new Date()) {
     const m = now.getHours() * 60 + now.getMinutes(), p = palette(m, sunTimes(now));
-    const size = Math.min(W, H);
+    const size = Math.max(Math.min(W, H), Math.max(W, H) * .6); // 해·달 크기
     let c = back.getContext('2d');
     const sky = c.createLinearGradient(0, 0, 0, H);
     [0, .38, .62, .85].forEach((s, i) => sky.addColorStop(s, p.sky[i]));
