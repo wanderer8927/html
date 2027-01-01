@@ -105,4 +105,5 @@ function noticeViewer(used) {
   else if (!was && used) notice(`Viewer ${now} 업데이트`); // 이전 버전을 적어 두기 전에서 올라온 경우
 }
 addEventListener('online', () => updateApps(true));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && db) updateApps(); });
+// 돌아온 직후의 움직임을 방해하지 않게 조금 뒤에 확인
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => { if (db) updateApps(); }, 1500); });
