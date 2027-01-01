@@ -171,6 +171,7 @@ function decode(buf) {
   catch { return new TextDecoder().decode(buf); }
 }
 
+const isPage = f => f.type === 'text/html' || /\.html?$/i.test(f.name);
 // GitHub 등에서 받은 index.html은 파일 이름 대신 <title>로 구분
 const isIndex = n => /^index([ _-]*\(?\d+\)?)?\.html?$/i.test(n);
 const titleOf = html => new DOMParser().parseFromString(html, 'text/html').title.trim();
@@ -197,7 +198,9 @@ $('picker').onchange = async e => {
   try {
     const picked = [...e.target.files];
     const images = picked.filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|svg|ico|webp|gif)$/i.test(f.name));
-    const pages = picked.filter(f => !images.includes(f));
+    // 안드로이드는 형식을 제한하면 .html 을 못 고를 수 있어, 고른 뒤에 걸러냄
+    const pages = picked.filter(isPage);
+    if (picked.length > images.length + pages.length) say('html 파일과 아이콘 그림만 열 수 있습니다.');
     const iconFor = async html => {
       const wanted = iconPaths(html).map(p => p.split('/').pop().toLowerCase());
       const match = images.find(i => wanted.includes(i.name.toLowerCase()))

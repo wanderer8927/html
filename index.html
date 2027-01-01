@@ -46,7 +46,7 @@
 <div id="clouds" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <main id="home" inert>
   <div class="tools"><input id="search" type="search" inputmode="email" lang="en" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="앱 검색" aria-label="앱 검색"><nav id="dock"><button id="more" aria-label="메뉴" aria-expanded="false"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></b></button><button id="add"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></b>파일 열기</button><button id="homeNotes"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8.5 9h7M8.5 12.5h7M8.5 16h4"/></svg></b>노트</button><button id="wall"><b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5.5-5 3.5 3 3-2.5 4.5 4"/></svg></b>화면</button><button id="backup"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 15v3.5h14V15"/></svg></b>백업</button></nav></div>
-  <input id="picker" type="file" accept=".html,.htm,text/html,image/*,.ico" multiple hidden>
+  <input id="picker" type="file" multiple hidden>
   <ul id="list"></ul>
   <p id="empty">검색창 옆 + 버튼에서 "파일 열기"를 눌러 .html 파일을 추가하세요.</p>
   <p id="status"></p>
@@ -85,7 +85,7 @@
 <div id="toasts" aria-live="polite"></div>
 <dialog id="menu"><div class="sheet" tabindex="-1" autofocus><div id="menuApp"></div><div class="sheet-head"><button id="menuBack">‹ 뒤로</button><div id="menuTitle"></div></div><p class="hint" id="menuVer"></p><div id="menuItems"></div></div></dialog>
 <dialog id="backupBox"><div class="sheet" tabindex="-1" autofocus><div class="title">백업</div>
-  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer" role="button" tabindex="0">v3.12</p></div></dialog>
+  <button class="row-btn" id="export">백업 파일 저장</button><button class="row-btn" id="import">백업 불러오기</button><p class="hint" id="viewerVer" role="button" tabindex="0">v3.13</p></div></dialog>
 <dialog id="infoBox"><div class="sheet" tabindex="-1" autofocus><div class="title">정보</div><div id="infoList"></div></div></dialog>
 <dialog id="historyBox"><div class="sheet" tabindex="-1" autofocus><div class="title">업데이트 기록</div><div id="historyList"></div></div></dialog>
 <dialog id="wallBox"><div class="sheet" tabindex="-1" autofocus><div id="wallTabs" class="seg" role="tablist" aria-label="화면 설정"><button role="tab" data-pane="wallPane">배경</button><button role="tab" data-pane="themeRow">테마</button></div><div id="wallPane"><div id="wallGrid"></div><button class="row-btn" id="wallAuto">시간에 따라 바뀌기</button><button class="row-btn" id="wallPhoto">사진에서 고르기</button></div><div id="themeRow" class="seg" role="group" aria-label="테마" hidden><button data-theme="light">라이트</button><button data-theme="dark">다크</button></div></div></dialog>
@@ -97,7 +97,7 @@
   <p class="hint" id="syncState"></p>
   <button class="row-btn" id="syncSave">저장하고 연결</button><button class="row-btn" id="syncClose">닫기</button><button class="row-btn del" id="syncOff">연결 끊기</button></div></dialog>
 <input id="iconPicker" type="file" accept="image/*" hidden>
-<input id="replacePicker" type="file" accept=".html,.htm,text/html" hidden>
+<input id="replacePicker" type="file" hidden>
 <input id="wallPicker" type="file" accept="image/*" hidden>
 <input id="importPicker" type="file" hidden>
 <script src="drag.js"></script>

@@ -103,6 +103,7 @@ function menu(rec) {
     if (name) { rec.name = name; renameNotes(rec); return done(); }
   };
   const replace = () => pick($('replacePicker'), async f => {
+    if (!isPage(f)) return say('html 파일을 골라 주세요.');
     rec.html = decode(await f.arrayBuffer());
     if (!rec.customIcon) rec.icon = await findIcon(rec.html);
     await done();
