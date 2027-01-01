@@ -299,7 +299,11 @@ async function openFolder(key) {
   $('folderPanel').animate([{ transform: 'scale(.86)', opacity: 0 }, { transform: 'none', opacity: 1 }],
     { duration: 320, easing: 'cubic-bezier(.22,.9,.3,1)' });
 }
-function closeFolder() { opened = null; $('folder').hidden = true; }
+let closedFolder = null; // 뒤로가기로 다시 열 수 있게 방금 닫은 폴더를 기억
+function closeFolder() {
+  if (opened && !$('folder').hidden) closedFolder = { ...opened, at: Date.now() };
+  opened = null; $('folder').hidden = true;
+}
 
 // 홈에 놓인 순서대로 번호를 다시 매김
 async function saveHomeOrder(keys) {
@@ -653,10 +657,13 @@ init().then(async () => { noticeViewer((await load()).length > 0); await updateA
 if (document.documentElement.dataset.os === 'android') {
   // 돌아올 자리를 하나 만들어 둠. 누른 적 없이 만든 자리는 브라우저가 건너뛰므로 누를 때 만듦
   const guard = () => { if (!history.state?.back) history.pushState({ back: true }, ''); };
-  // 위에 떠 있는 것 하나를 닫고 true. 닫을 것이 없으면 false
+  const topDialog = () => $('ask').open ? $('ask') : document.querySelector('dialog[open]');
+  // 닫거나 돌아갈 것이 있는지
+  const canStep = () => $('lock').hidden && !!(topDialog() || $('dock').classList.contains('open') ||
+    !$('panel').hidden || !$('folder').hidden || $('home').hidden);
+  // 이전 화면으로 한 단계
   const stepBack = () => {
-    if (!$('lock').hidden) return false;
-    const box = $('ask').open ? $('ask') : document.querySelector('dialog[open]');
+    const box = topDialog();
     if (box) box.close();
     else if ($('dock').classList.contains('open')) {
       $('dock').classList.remove('open');
@@ -664,13 +671,14 @@ if (document.documentElement.dataset.os === 'android') {
     } else if (!$('panel').hidden) {
       if (picked) showPick(false, false);
       else if (editing) { editing = null; endEdit(); }
+      else if (noteTrail.length) setView(noteTrail.pop());
       else $('panel').hidden = true;
-    } else if (!$('folder').hidden) closeFolder();
-    else if ($('home').hidden) home(true);
-    else return false;
-    return true;
+    } else if (!$('folder').hidden) {
+      const up = $('folderList').querySelector('[data-key=back] button'); // 폴더 안의 폴더면 위 폴더로
+      if (up) up.click(); else closeFolder();
+    } else appBack();
   };
   addEventListener('pointerup', guard, true);
   addEventListener('keydown', guard, true);
-  addEventListener('popstate', () => { if (stepBack()) guard(); else history.back(); });
+  addEventListener('popstate', () => { if (canStep()) { guard(); stepBack(); } else history.back(); });
 }

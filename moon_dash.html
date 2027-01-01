@@ -98,7 +98,7 @@ button.stage.done{border-color:#ffe27a;box-shadow:0 0 18px rgba(255,217,106,.45)
 
 <script>
 /*CORE-START*/
-const VERSION='v1.23';
+const VERSION='v1.24';
 const T=45, GROUND=450, DT=1/240, PW=T*0.8;
 const ORB_R=T*0.55;   // 구슬 고리의 크기이자 누를 수 있는 범위
 const GRACE=0.6;      // 비행을 막 시작했을 때는 바닥에 닿아도 죽지 않는 시간
@@ -934,6 +934,16 @@ $('backBtn').onclick=()=>{delete $('resetBtn').dataset.ask;$('resetBtn').textCon
 
 menu();
 requestAnimationFrame(frame);
+// 뷰어의 뒤로가기: 이전 화면으로 갔으면 true
+window.viewerBack = () => {
+  const on = document.querySelector('.screen.on')?.id;
+  if (on === 'menu') return false;
+  if (on === 'help') $('helpBack').click();
+  else if (on === 'settings') $('backBtn').click();
+  else if (on) menu();
+  else pause();
+  return true;
+};
 </script>
 </body>
 </html>

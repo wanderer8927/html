@@ -112,7 +112,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.09</div>
+  <div id="ver">v1.10</div>
 </dialog>
 <script>
 'use strict';
@@ -846,6 +846,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !$
   render();
   sync();
 })();
+// 뷰어의 뒤로가기: 이전 화면으로 갔으면 true
+window.viewerBack = () => {
+  if (!$('doc').hidden) { $('bBack').click(); return true; }
+  if (picked) { $('bSel').click(); return true; }
+  return false;
+};
 </script>
 </body>
 </html>

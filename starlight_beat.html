@@ -78,7 +78,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.15</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.16</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -1066,6 +1066,15 @@ requestAnimationFrame(frame);
     songs=[...BUILTIN,...saved];renderMenu();
   }catch{$('msg').textContent='저장 공간을 열 수 없어요. 추가한 음악은 저장되지 않아요.'}
 })();
+// 뷰어의 뒤로가기: 이전 화면으로 갔으면 true
+window.viewerBack = () => {
+  if (!$('askBox').hidden) $('askNo').click();
+  else if (!$('sync').hidden) quit();
+  else if (!$('pauseBtn').hidden) pause();
+  else if (game) quit();
+  else return false;
+  return true;
+};
 </script>
 </body>
 </html>

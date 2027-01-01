@@ -57,6 +57,7 @@ async function openNotes(fileId) {
   const wanted = fileId && groups.find(g => g.fileId === fileId);
   if (wanted) groupId = wanted.id;
   else if (!fileId || !group()) groupId = ALL;
+  if ($('panel').hidden) noteTrail = [];
   $('panel').hidden = false;
   setView(view());
   if (waiting()) fetchReplies(); // 답이 온 항목의 '요청 중' 색을 풂
@@ -382,7 +383,12 @@ function setView(name) {
   drawNotes();
   if (name === 'answers') { drawClaude(); fetchReplies(); }
 }
-for (const b of $('noteTabs').children) b.onclick = () => { backTo = ''; setView(b.dataset.view); };
+let noteTrail = []; // 뒤로가기로 돌아갈 노트 화면
+for (const b of $('noteTabs').children) b.onclick = () => {
+  backTo = '';
+  if (b.dataset.view !== view()) noteTrail.push(view());
+  setView(b.dataset.view);
+};
 function drawSync() {
   drawClaude();
   const n = pending();

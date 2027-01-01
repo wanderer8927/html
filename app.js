@@ -282,6 +282,15 @@ function shim(initial, key) {
   };
   Object.defineProperty(window, 'localStorage', { value: make(initial, true), configurable: true });
   Object.defineProperty(window, 'sessionStorage', { value: make({}, false), configurable: true });
+  // 뷰어의 뒤로가기: 열린 창을 닫거나 앱이 정한 이전 화면(window.viewerBack)으로. 할 일이 없으면 뷰어가 처리
+  addEventListener('message', e => {
+    if (e.source !== parent || !e.data || !e.data.viewerBack) return;
+    const box = [...document.querySelectorAll('dialog[open]')].pop();
+    let used = !!box;
+    if (box) box.close();
+    else try { used = !!(window.viewerBack && window.viewerBack()); } catch (err) { console.error(err); }
+    parent.postMessage({ viewerBackDone: e.data.viewerBack, used }, '*');
+  });
   // 페이지 안 이동(#) 링크
   addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href^="#"]');
@@ -374,7 +383,36 @@ $('keys').addEventListener('input', () => { $('keys').value = ''; });
 for (const n of ['focus', 'pageshow']) addEventListener(n, () => setTimeout(focusKeys, 100));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(focusKeys, 100); });
 
+// 뒤로가기로 돌아갈 자리: 지나온 탭과, 앱을 연 폴더
+let trail = [], lastShown = null, fromFolder = null;
+// 앱이 뒤로가기를 썼으면 true
+function askApp(tab) {
+  if (!tab || tab.screen) return Promise.resolve(false);
+  const id = Math.random().toString(36).slice(2), win = tab.frame.contentWindow;
+  return new Promise(done => {
+    const end = used => { clearTimeout(timer); removeEventListener('message', hear); done(used); };
+    const hear = e => { if (e.source === win && e.data?.viewerBackDone === id) end(!!e.data.used); };
+    const timer = setTimeout(() => end(false), 400);
+    addEventListener('message', hear);
+    win.postMessage({ viewerBack: id }, '*');
+  });
+}
+async function appBack() {
+  if (await askApp(tabs.get(current)) || $('home').hidden === false) return;
+  while (trail.length) {
+    const id = trail.pop();
+    if (id === current || !tabs.has(id)) continue;
+    current = lastShown = id;
+    return show();
+  }
+  const dir = fromFolder;
+  await home(true);
+  if (dir) openFolder(dir.id ?? TERM);
+}
+
 function show() {
+  if (lastShown && lastShown !== current && tabs.has(lastShown)) trail.push(lastShown);
+  lastShown = current;
   $('view').classList.remove('full');
   tellHidden(current);
   for (const [id, t] of tabs) t.frame.classList.toggle('on', id === current);
@@ -423,7 +461,13 @@ function closeTab(id) {
 let keepNotes = false;
 async function home(yes) {
   if (!keepNotes) $('panel').hidden = true;
-  if (!yes) { $('view').hidden = false; $('home').hidden = true; return; }
+  if (!yes) {
+    if (!$('home').hidden) { // 홈에서 새로 여는 것
+      trail = []; lastShown = null;
+      fromFolder = closedFolder && Date.now() - closedFolder.at < 500 ? closedFolder : null;
+    }
+    $('view').hidden = false; $('home').hidden = true; return;
+  }
   const rec = tabs.get(current)?.rec;
   tellHidden(null);
   $('view').classList.remove('full');

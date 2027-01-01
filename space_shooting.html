@@ -16,7 +16,7 @@ canvas{display:block;flex:none;box-shadow:0 0 60px #7a5cff55}
 <canvas id="c"></canvas>
 <script>
 "use strict";
-const VERSION = "v1.04";
+const VERSION = "v1.05";
 const W = 400, H = 700;
 const cv = document.getElementById("c"), g = cv.getContext("2d");
 let scale = 1;
@@ -478,6 +478,13 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// 뷰어의 뒤로가기: 이전 화면으로 갔으면 true
+window.viewerBack = () => {
+  if (state === 'play') state = 'pause';
+  else if (state === 'pause' || state === 'over') toTitle();
+  else return false;
+  return true;
+};
 </script>
 </body>
 </html>
