@@ -60,6 +60,7 @@ async function openNotes(fileId) {
   $('panel').hidden = false;
   setView(view());
   if (waiting()) fetchReplies(); // 답이 온 항목의 '요청 중' 색을 풂
+  queueSync(0); // 다른 기기에서 바뀐 노트를 받음
 }
 
 const inOrder = () => [...groups].sort((a, b) => (b.id === ALL) - (a.id === ALL) || a.name.localeCompare(b.name, 'ko'));
@@ -220,7 +221,8 @@ function drawNotes() {
   $('noteNow').disabled = $('noteSave').disabled;
   $('noteDelApp').hidden = !g || !!g.fileId || g.id === ALL;
   $('noteOpen').hidden = !g?.fileId || g.fileId === 'notes'; // 앱에 연결된 노트에서만
-  $('noteText').value = editing ? editing.text : drafts[groupId] || '';
+  const value = editing ? editing.text : drafts[groupId] || '';
+  if ($('noteText').value !== value) $('noteText').value = value; // 같은 값을 다시 넣으면 한글 조합이 끊김
   const every = sum || view() === 'list'; // 목록 화면은 고르는 칸 없이 모든 노트를 보여 줌
   const rows = !every ? (g ? rowsFor(g) : [])
     : screenOrder().flatMap(x => {
@@ -359,8 +361,8 @@ $('noteDelApp').onclick = async () => {
   groups = groups.filter(x => x !== g); groupId = ALL; saveNotes(); drawNotes();
 };
 // ── GitHub로 올리기 ──
-// 노트는 이 기기가 원본. 인터넷이 될 때 비공개 저장소의 notes.md 로 한 방향으로만 올림
-let sync = null; // { owner, repo, token, sent: { 항목 id: 내용 }, at } — 백업에는 넣지 않음
+// 연결한 기기끼리 비공개 저장소의 notes.json 으로 노트를 맞춤. notes.md 는 읽기용으로 함께 올림
+let sync = null; // { owner, repo, token, sent: { 항목 id: 내용 }, base: 마지막으로 본 저장소 내용, at } — 백업에는 넣지 않음
 let syncing = false, syncTimer = 0, syncError = '';
 const saveSync = () => req(meta('readwrite').put(sync, 'sync'));
 const signatures = () => Object.fromEntries(groups.flatMap(g => g.items.map(i => [i.id, JSON.stringify([g.name, i.text, i.done])])));
@@ -385,11 +387,11 @@ function drawSync() {
   drawClaude();
   const n = pending();
   $('noteSync').textContent = !sync ? 'GitHub 연결'
-    : syncing ? '올리는 중…'
+    : syncing && n ? '맞추는 중…'
     : n ? `안 올라간 항목 ${n}개` + (!navigator.onLine ? ' · 오프라인' : syncError ? ' · 실패' : '')
-    : 'GitHub에 모두 올림';
+    : 'GitHub와 맞춤';
   $('syncState').textContent = syncError
-    || (sync?.at ? '마지막으로 올린 때: ' + new Date(sync.at).toLocaleString('ko') : '');
+    || (sync?.at ? '마지막으로 맞춘 때: ' + new Date(sync.at).toLocaleString('ko') : '');
 }
 function queueSync(delay = 3000) {
   clearTimeout(syncTimer);
@@ -415,20 +417,96 @@ function markdown() {
   return `# 수정 노트\n\n올린 때: ${new Date().toLocaleString('sv')}\n\n${body.join('\n\n')}\n`;
 }
 const base64 = text => btoa(Array.from(new TextEncoder().encode(text), b => String.fromCharCode(b)).join(''));
+// 항목 하나 = [노트 이름, 내용, 완료, 만든 때]
+const noteItems = () => Object.fromEntries(groups.flatMap(g => g.items.map(i => [i.id, [g.name, i.text, !!i.done, i.at || 0]])));
+const key = v => JSON.stringify(v ?? null);
+const sameItems = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => key(a[k]) === key(b[k]));
+// 지난번에 본 것(base)에서 바뀐 쪽을 따름. 양쪽 다 바뀌었으면 이 기기 것, 한쪽이 지웠으면 고친 쪽을 남김
+function mergeItems(base, local, remote) {
+  const out = {};
+  for (const id of new Set([base, local, remote].flatMap(Object.keys))) {
+    const b = key(base[id]), l = local[id], r = remote[id];
+    const v = key(l) === b ? r : key(r) === b ? l : l || r;
+    if (v) out[id] = v;
+  }
+  return out;
+}
+function groupNamed(name) {
+  let g = name === COMMON ? groups.find(x => x.id === ALL) : groups.find(x => x.id !== ALL && x.name === name);
+  if (!g) groups.push(g = { id: name === COMMON ? ALL : uid(), name, fileId: null, items: [] });
+  return g;
+}
+// 합친 결과를 이 기기의 노트에 반영. 바뀐 것이 있으면 true
+function applyItems(items) {
+  const have = new Set(), emptied = new Set();
+  let changed = false;
+  for (const g of [...groups]) for (const it of [...g.items]) {
+    const v = items[it.id];
+    if (v && v[0] === g.name) {
+      have.add(it.id);
+      if (it.text !== v[1] || !!it.done !== v[2]) {
+        if (it.text !== v[1]) it.seen = false;
+        it.text = v[1]; it.done = v[2]; changed = true;
+      }
+    } else { // 지워졌거나 다른 노트로 옮겨감
+      g.items.splice(g.items.indexOf(it), 1);
+      emptied.add(g); changed = true;
+    }
+  }
+  for (const [id, [name, text, done, at]] of Object.entries(items)) {
+    if (have.has(id)) continue;
+    const list = groupNamed(name).items, where = list.findIndex(x => (x.at || 0) < at); // 최근 것이 위
+    list.splice(where < 0 ? list.length : where, 0, { id, text, done, at });
+    changed = true;
+  }
+  groups = groups.filter(g => !emptied.has(g) || g.items.length || g.fileId || g.id === ALL);
+  return changed;
+}
+const unbase64 = text => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function readFile(c, name) {
+  const res = await github(c, '/contents/' + name, { may404: true });
+  return res.ok ? res.json() : null;
+}
+const writeFile = (c, name, text, sha) => github(c, '/contents/' + name, { method: 'PUT', body: JSON.stringify({ message: '수정 노트 올림', content: base64(text), sha }) });
+// 저장소의 노트를 받아 합치고, 이 기기에서 바뀐 것을 올림
 async function upload() {
-  if (!sync || syncing || !navigator.onLine || !pending()) return drawSync();
-  const c = sync, snapshot = signatures(), text = markdown();
+  if (!sync || syncing || !navigator.onLine) return drawSync();
+  const c = sync;
   syncing = true; syncError = ''; drawSync();
   try {
     await requirePrivate(c);
-    const old = await github(c, '/contents/notes.md', { may404: true });
-    const sha = old.ok ? (await old.json()).sha : undefined;
-    await github(c, '/contents/notes.md', { method: 'PUT', body: JSON.stringify({ message: '수정 노트 올림', content: base64(text), sha }) });
-    if (sync === c) { c.sent = snapshot; c.at = Date.now(); await saveSync(); }
-  } catch (err) { syncError = err.message; }
+    const old = await readFile(c, 'notes.json');
+    // 항목을 누르거나 고치는 중에는 목록을 바꾸지 않고 조금 뒤에 다시
+    if (touching || press || picked || editing) { syncing = false; drawSync(); return queueSync(); }
+    if (sync !== c) { syncing = false; return; }
+    const remote = old ? JSON.parse(unbase64(old.content)).items : {};
+    const merged = mergeItems(old ? c.base || {} : {}, noteItems(), remote);
+    const changed = applyItems(merged);
+    c.base = remote; // 올리기에 실패해도 이 기기에서 바뀐 것이 그대로 남게
+    await saveSync();
+    if (changed) {
+      await req(meta('readwrite').put(groups, 'notes'));
+      if (!$('panel').hidden) drawNotes();
+    }
+    const dirty = !old || !sameItems(merged, remote), sent = signatures();
+    if (dirty) {
+      await writeFile(c, 'notes.json', JSON.stringify({ v: 1, items: merged }), old?.sha);
+      c.base = merged; c.md = false;
+    }
+    if (!c.md) {
+      await writeFile(c, 'notes.md', markdown(), (await readFile(c, 'notes.md'))?.sha);
+      c.md = true;
+    }
+    if (sync === c) { c.sent = sent; c.at = Date.now(); await saveSync(); }
+  } catch (err) {
+    if (/GitHub (409|422)/.test(err.message)) { syncing = false; return queueSync(2000); } // 다른 기기가 먼저 올림
+    syncError = err.message;
+  }
   syncing = false; drawSync();
-  if (!syncError && pending()) queueSync(); // 올리는 동안 바뀐 것
+  if (!syncError && pending()) queueSync(); // 맞추는 동안 바뀐 것
 }
+// 노트를 열어 둔 동안에는 다른 기기에서 바뀐 것을 주기적으로 받음
+setInterval(() => { if (sync && !document.hidden && !$('panel').hidden) upload(); }, 30000);
 addEventListener('online', () => queueSync(500));
 addEventListener('offline', drawSync);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) queueSync(500); });
@@ -444,7 +522,7 @@ $('noteSync').onclick = () => {
 $('syncSave').onclick = async () => {
   const owner = $('syncOwner').value.trim(), repo = $('syncRepo').value.trim();
   const same = sync && sync.owner === owner && sync.repo === repo;
-  const c = { owner, repo, token: $('syncToken').value.trim() || sync?.token, sent: same ? sync.sent : {}, at: same ? sync.at : 0 };
+  const c = { owner, repo, token: $('syncToken').value.trim() || sync?.token, sent: same ? sync.sent : {}, base: same ? sync.base : {}, at: same ? sync.at : 0 };
   if (!c.owner || !c.repo || !c.token) return $('syncState').textContent = '세 칸을 모두 입력해 주세요.';
   $('syncState').textContent = '확인 중…';
   try { await requirePrivate(c); }

@@ -648,3 +648,29 @@ const homeIcon = rec => rec && $('list')
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
 init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => say('앱을 시작하지 못했습니다: ' + err.message));
+
+// ── 안드로이드 뒤로가기: 폰 홈으로 나가지 않고 뷰어 안에서 한 단계씩 닫음 ──
+if (document.documentElement.dataset.os === 'android') {
+  // 돌아올 자리를 하나 만들어 둠. 누른 적 없이 만든 자리는 브라우저가 건너뛰므로 누를 때 만듦
+  const guard = () => { if (!history.state?.back) history.pushState({ back: true }, ''); };
+  // 위에 떠 있는 것 하나를 닫고 true. 닫을 것이 없으면 false
+  const stepBack = () => {
+    if (!$('lock').hidden) return false;
+    const box = $('ask').open ? $('ask') : document.querySelector('dialog[open]');
+    if (box) box.close();
+    else if ($('dock').classList.contains('open')) {
+      $('dock').classList.remove('open');
+      $('more').setAttribute('aria-expanded', false);
+    } else if (!$('panel').hidden) {
+      if (picked) showPick(false, false);
+      else if (editing) { editing = null; endEdit(); }
+      else $('panel').hidden = true;
+    } else if (!$('folder').hidden) closeFolder();
+    else if ($('home').hidden) home(true);
+    else return false;
+    return true;
+  };
+  addEventListener('pointerup', guard, true);
+  addEventListener('keydown', guard, true);
+  addEventListener('popstate', () => { if (stepBack()) guard(); else history.back(); });
+}
