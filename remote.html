@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="version" content="1.03">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="version" content="1.04">
 <title>Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f2a44'/%3E%3Crect x='30' y='16' width='40' height='68' rx='9' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%2364d8cb'/%3E%3C/svg%3E">
 <style>
@@ -11,55 +11,73 @@
 body{margin:0;font:17px -apple-system,sans-serif;background:Canvas;color:CanvasText}
 main{max-width:420px;margin:0 auto;padding:48px 24px;display:flex;flex-direction:column;gap:14px}
 h1{margin:0;font-size:28px}
-input,button{font:inherit;padding:14px;border-radius:12px;border:1px solid #8886}
-button{background:#1f2a44;color:#fff;border:0}
+button{font:inherit;padding:14px;border-radius:12px;border:0;background:#1f2a44;color:#fff;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 button.sub{background:transparent;color:inherit;border:1px solid #8886}
 p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
-#msg{min-height:1.6em;opacity:1}
+#state{min-height:1.6em;opacity:1}
+[hidden]{display:none!important}
+/* 연결된 화면: 왼쪽은 핸드폰, 오른쪽 여백에 버튼 */
+#session{position:fixed;inset:0;display:flex;background:#000;color:#fff;overscroll-behavior:none}
+#area{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;margin:0 0 22px;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#screen{pointer-events:none;background:#000}
+#side{width:76px;display:flex;flex-direction:column;gap:10px;padding:10px 8px 26px;box-sizing:border-box}
+#side button{background:#1c2233;font-size:14px;padding:0;height:52px;flex:none}
+#side .gap{flex:1}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#000;text-align:center;padding:16px}
+.cover button{background:#64d8cb;color:#000;padding:14px 28px}
+#wait{position:absolute;left:12px;right:12px;top:45%;text-align:center;pointer-events:none;color:#aaa}
 </style>
 </head>
 <body>
-<main>
+<main id="home">
 <h1>Remote</h1>
 <button id="auto" type="button" hidden>핸드폰 연결</button>
 <p id="state" role="status">연결 정보를 확인하는 중…</p>
 <button id="retry" type="button" class="sub">다시 확인</button>
 <p>뷰어(GitHub 연결)나 파일함이 GitHub에 연결돼 있으면 돼요. 핸드폰 Remote 앱에 토큰과 저장소를 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
-<p>v1.03</p>
+<p>v1.04</p>
 </main>
+<div id="session" hidden>
+  <div id="area">
+    <video id="screen" autoplay muted playsinline></video>
+    <div id="wait">연결하는 중…</div>
+    <div id="rest" class="cover" hidden><div>스탠바이 중이에요</div><button id="wake" type="button">스탠바이 해제</button></div>
+  </div>
+  <nav id="side">
+    <button id="exit" type="button">나가기</button>
+    <button id="standby" type="button">스탠바이</button>
+    <div class="gap"></div>
+    <button type="button" data-key="notifications">알림</button>
+    <button type="button" data-key="recents">최근 앱</button>
+    <button type="button" data-key="home">홈</button>
+    <button type="button" data-key="back">뒤로</button>
+  </nav>
+</div>
 <script>
 const $ = id => document.getElementById(id);
-const open_ = url => {
-  if (window.parent !== window) parent.postMessage({ viewerOpen: url }, '*');
-  else location.href = url;
-};
-
-// ── 자동 연결: 핸드폰 앱이 파일함 저장소에 올린 주소·암호를 읽어 일회용 접속표를 만듦 ──
-const PRIVATE = /^http:\/\/(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+:8765$/;
-let phone = null, link = '';
 const state = t => { $('state').textContent = t; };
-async function ticket() {
-  if (!phone) return;
-  const ts = String(Math.floor(Date.now() / 1000)), enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(phone.key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(ts)));
-  link = phone.url + '/#t=' + ts + '.' + [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
-  $('auto').hidden = false;
-}
-// 연결마다 그 저장소와 filebox를 차례로 보고, '시작' 상태인 핸드폰 정보를 고름
+const sleep = ms => new Promise(f => setTimeout(f, ms));
+
+// ── 핸드폰 찾기: 핸드폰 앱이 저장소에 올린 상태와 열쇠를 읽음 ──
+let phone = null; // { base, token, key }
+const api = (base, path, token, options = {}) => fetch(base + path, {
+  ...options, cache: 'no-store',
+  headers: { Authorization: 'Bearer ' + token, Accept: options.accept || 'application/vnd.github.raw+json' },
+});
 async function load(confs) {
-  phone = null; link = ''; $('auto').hidden = true;
+  phone = null; $('auto').hidden = true;
   let found = null, error = 0, offline = false;
   const seen = new Set();
   for (const conf of confs) {
     for (const repo of [conf.repo, 'filebox']) {
       const id = `${conf.owner}/${repo} ${conf.token}`;
-      if (found?.on || seen.has(id)) continue;
+      if (found?.data.on || seen.has(id)) continue;
       seen.add(id);
+      const base = `https://api.github.com/repos/${encodeURIComponent(conf.owner)}/${encodeURIComponent(repo)}/contents/remote/`;
       try {
-        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(conf.owner)}/${encodeURIComponent(repo)}/contents/remote/phone.json`,
-          { cache: 'no-store', headers: { Authorization: 'Bearer ' + conf.token, Accept: 'application/vnd.github.raw+json' } });
-        if (res.ok) { const data = await res.json(); if (!found || data.on) found = data; }
+        const res = await api(base, 'phone.json', conf.token);
+        if (res.ok) { const data = await res.json(); if (!found || data.on) found = { data, base, token: conf.token }; }
         else if (res.status !== 404) error = res.status;
       } catch { offline = true; }
     }
@@ -69,12 +87,20 @@ async function load(confs) {
     if (error) return state('GitHub에서 읽지 못했어요 (' + error + '). 연결한 토큰을 확인해 주세요.');
     return state('핸드폰에서 보낸 정보가 없어요. 핸드폰 앱의 저장소가 뷰어나 파일함에 연결한 저장소와 같은지 확인해 주세요.');
   }
-  const url = (found.urls || []).find(u => PRIVATE.test(u));
-  if (!found.on) return state("핸드폰 Remote 앱에서 '시작'을 누른 뒤 다시 확인해 주세요.");
-  if (!url || !found.key) return state('핸드폰이 Wi-Fi에 연결되어 있는지 확인해 주세요.');
-  phone = { url, key: String(found.key) };
-  await ticket();
+  if (!found.data.on) return state("핸드폰 Remote 앱에서 '시작'을 누른 뒤 다시 확인해 주세요.");
+  if (found.data.v !== 2 || !found.data.key) return state("핸드폰 Remote 앱을 업데이트하고 '시작'을 눌러 주세요.");
+  phone = { base: found.base, token: found.token, key: String(found.data.key) };
+  $('auto').hidden = false;
   state('핸드폰을 찾았어요.');
+}
+let wait;
+function check() {
+  phone = null; $('auto').hidden = true;
+  state('연결 정보를 확인하는 중…');
+  clearTimeout(wait);
+  if (window.parent === window) return state('자동 연결은 뷰어 안에서만 돼요.');
+  parent.postMessage({ viewerRemote: 1 }, '*');
+  wait = setTimeout(() => state('뷰어를 업데이트한 뒤 다시 열어 주세요.'), 5000);
 }
 addEventListener('message', e => {
   const m = e.data;
@@ -83,20 +109,178 @@ addEventListener('message', e => {
   if (m.confs && m.confs.length) load(m.confs);
   else state(m.stale ? '뷰어와 Remote 앱을 업데이트한 뒤 다시 열어 주세요.' : '뷰어나 파일함을 GitHub에 먼저 연결해 주세요.');
 });
-let wait;
-function check() {
-  phone = null; link = ''; $('auto').hidden = true; // 연결을 끊은 기기에 옛 접속표가 남지 않게
-  state('연결 정보를 확인하는 중…');
-  clearTimeout(wait);
-  if (window.parent === window) return state('자동 연결은 뷰어 안에서만 돼요.');
-  parent.postMessage({ viewerRemote: 1 }, '*');
-  wait = setTimeout(() => state('뷰어를 업데이트한 뒤 다시 열어 주세요.'), 5000);
+
+// ── 연결: 저장소로 연결 정보(offer·answer)를 주고받은 뒤 두 기기가 직접 통신 ──
+let pc = null, channel = null, turn = 0, retries = 0;
+const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function sign(text) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(phone.key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
 }
-// 누른 순간에 새 창이 열려야 하므로 접속표는 미리 만들어 두고 계속 새로 고침
-$('auto').onclick = () => { open_(link); setTimeout(ticket, 1100); };
+async function putOffer(content) {
+  // 파일을 덮어쓰려면 지금 파일의 sha가 필요. 다른 쓰기와 겹치면 한 번 더
+  for (let tries = 0; ; tries++) {
+    const old = await api(phone.base, 'offer.json', phone.token, { accept: 'application/vnd.github+json' });
+    const sha = old.ok ? (await old.json()).sha : undefined;
+    const res = await api(phone.base, 'offer.json', phone.token, {
+      method: 'PUT', accept: 'application/vnd.github+json',
+      body: JSON.stringify({ message: 'remote: offer', content: btoa(content), sha }),
+    });
+    if (res.ok) return;
+    if (tries || (res.status !== 409 && res.status !== 422))
+      throw new Error('GitHub에 쓰지 못했어요 (' + res.status + '). 토큰에 쓰기 권한이 있는지 확인해 주세요.');
+  }
+}
+async function connect() {
+  const mine = ++turn;
+  close();
+  show(true);
+  $('wait').textContent = '연결하는 중…'; $('wait').hidden = false;
+  try {
+    const peer = pc = new RTCPeerConnection({ iceServers: [] });
+    peer.addTransceiver('video', { direction: 'recvonly' });
+    const dc = channel = peer.createDataChannel('in');
+    peer.ontrack = e => {
+      // 모아 두지 않고 받는 대로 보여 줌
+      try { if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0; else e.receiver.playoutDelayHint = 0; } catch {}
+      $('screen').srcObject = e.streams[0] || new MediaStream([e.track]);
+      $('screen').play().catch(() => {});
+    };
+    dc.onopen = () => { retries = 0; };
+    dc.onmessage = e => { if (e.data === 'standby on' || e.data === 'standby off') rest(e.data === 'standby on'); };
+    dc.onclose = () => { if (mine === turn) lost(); };
+    peer.onconnectionstatechange = () => {
+      if (mine !== turn) return;
+      if (peer.connectionState === 'failed') lost();
+      if (peer.connectionState === 'disconnected')
+        setTimeout(() => { if (mine === turn && peer.connectionState !== 'connected') lost(); }, 4000);
+    };
+    await peer.setLocalDescription(await peer.createOffer());
+    await new Promise(done => {
+      if (peer.iceGatheringState === 'complete') return done();
+      peer.addEventListener('icegatheringstatechange', () => { if (peer.iceGatheringState === 'complete') done(); });
+      setTimeout(done, 1500);
+    });
+    if (mine !== turn) return;
+    const id = hex(crypto.getRandomValues(new Uint8Array(12))), ts = Math.floor(Date.now() / 1000);
+    const sdp = peer.localDescription.sdp;
+    await putOffer(JSON.stringify({ id, ts, sdp, mac: await sign(`offer\n${id}\n${ts}\n${sdp}`) }));
+    const until = Date.now() + 25000;
+    while (Date.now() < until) {
+      await sleep(700);
+      if (mine !== turn) return;
+      const res = await api(phone.base, 'answer.json', phone.token);
+      if (!res.ok) continue;
+      const answer = await res.json().catch(() => null);
+      if (!answer || answer.id !== id || answer.mac !== await sign(`answer\n${id}\n${answer.sdp}`)) continue;
+      if (mine !== turn) return;
+      if (!answer.sdp) throw new Error("핸드폰의 화면 공유가 꺼져 있어요. Remote 앱에서 '시작'을 눌러 주세요.");
+      await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
+      setTimeout(() => {
+        if (mine === turn && dc.readyState !== 'open') leave('연결하지 못했어요. 두 기기가 같은 Wi-Fi나 핫스팟인지 확인해 주세요.');
+      }, 12000);
+      return;
+    }
+    throw new Error('핸드폰이 대답하지 않아요. 핸드폰의 인터넷, Remote의 접근성 권한을 확인해 주세요.');
+  } catch (e) {
+    if (mine === turn) leave(e instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : e.message);
+  }
+}
+function close() {
+  const old = pc; pc = null; channel = null;
+  old?.close();
+  $('screen').srcObject = null;
+  rest(false);
+  touch = null;
+}
+function show(on) {
+  $('session').hidden = !on; $('home').hidden = on;
+  if (window.parent !== window) parent.postMessage({ viewerFull: on }, '*');
+}
+function leave(message) {
+  turn++; close(); show(false);
+  state(message || '핸드폰을 찾았어요.');
+}
+// 갑자기 끊기면 두 번까지 다시 연결
+function lost() {
+  if (retries++ < 2) { connect(); return; }
+  leave('연결이 끊겼어요. 핸드폰을 확인한 뒤 다시 연결해 주세요.');
+}
+const send = text => { if (channel?.readyState === 'open') channel.send(text); };
+function rest(on) { $('rest').hidden = !on; $('standby').textContent = on ? '해제' : '스탠바이'; }
+
+$('auto').onclick = () => { retries = 0; connect(); };
 $('retry').onclick = check;
-setInterval(ticket, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+$('exit').onclick = () => { leave(); check(); };
+$('standby').onclick = () => send($('rest').hidden ? 'standby on' : 'standby off');
+$('wake').onclick = () => send('standby off');
+for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => send('key ' + b.dataset.key);
+
+// ── 화면 크기: 남는 자리에 핸드폰 비율대로 꽉 차게 ──
+function fit() {
+  const v = $('screen'), area = $('area');
+  if (!v.videoWidth) return;
+  const scale = Math.min(area.clientWidth / v.videoWidth, area.clientHeight / v.videoHeight);
+  v.style.width = Math.floor(v.videoWidth * scale) + 'px';
+  v.style.height = Math.floor(v.videoHeight * scale) + 'px';
+  $('wait').hidden = true;
+}
+$('screen').onresize = fit;
+$('screen').onloadedmetadata = fit;
+addEventListener('resize', fit);
+
+// ── 실제 폰처럼 조작 ──
+let touch = null;
+const clamp = v => Math.max(0, Math.min(1, v));
+const point = e => {
+  const r = $('screen').getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, px: e.clientX, py: e.clientY, t: Math.round(e.timeStamp) };
+};
+const live = (type, p) => send(`live ${type},${p.t},${clamp(p.x).toFixed(4)},${clamp(p.y).toFixed(4)}`);
+const area = $('area');
+// 좌우 가장자리는 그대로 전달해서 핸드폰이 뒤로 가기·엣지 패널을 스스로 구분함
+const edgeOf = p => p.y > 0.95 ? 'bottom' : p.y < 0.04 ? 'top' : '';
+area.onpointerdown = e => {
+  if (e.target.closest('.cover')) return;
+  e.preventDefault();
+  if (touch || !$('wait').hidden) return;
+  area.setPointerCapture(e.pointerId);
+  const p = point(e), edge = edgeOf(p);
+  touch = { id: e.pointerId, first: p, last: p, edge, done: false, buffer: edge ? [p] : null };
+  if (!edge) live('d', p);
+};
+// 가장자리에서 시작했지만 가장자리 제스처가 아니면 보통 터치로 바꿈
+function passThrough() {
+  touch.buffer.forEach((p, i) => live(i ? 'm' : 'd', p));
+  touch.buffer = null; touch.edge = '';
+}
+area.onpointermove = e => {
+  if (!touch || e.pointerId !== touch.id || touch.done) return;
+  const p = point(e), a = touch.first;
+  if (!touch.edge) { touch.last = p; return live('m', p); }
+  touch.buffer.push(p);
+  if (Math.hypot(p.px - touch.last.px, p.py - touch.last.py) > 4) touch.last = p;
+  if (Math.hypot(p.px - a.px, p.py - a.py) < 12) return;
+  const dx = p.x - a.x, dy = p.y - a.y, side = Math.abs(dx) > Math.abs(dy), edge = touch.edge;
+  if (edge === 'bottom' && !side && dy < 0) return; // 홈·최근 앱은 손을 뗄 때 정함
+  if (!(edge === 'top' && !side && dy > 0)) return passThrough();
+  if (dy > 0.06) { send('key notifications'); touch.done = true; }
+};
+const finish = e => {
+  if (!touch || e.pointerId !== touch.id) return;
+  const t = touch; touch = null;
+  if (t.done) return;
+  const p = point(e);
+  if (!t.edge) return live('u', p);
+  if (t.edge === 'bottom' && p.y - t.first.y < -0.06) return send('key ' + (p.t - t.last.t > 300 ? 'recents' : 'home'));
+  t.buffer.forEach((q, i) => live(i ? 'm' : 'd', q)); live('u', p);
+};
+area.onpointerup = finish;
+area.onpointercancel = finish;
+document.addEventListener('touchmove', e => { if (!$('session').hidden) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (!$('session').hidden) e.preventDefault(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('session').hidden) check(); });
 check();
 </script>
 </body>
