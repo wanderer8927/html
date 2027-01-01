@@ -18,7 +18,7 @@ async function init() {
     if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
     if (!d.objectStoreNames.contains('appfiles')) d.createObjectStore('appfiles'); // 키: [앱 id, name]
   };
-  open.onblocked = () => alert('다른 탭에 열린 뷰어를 닫고 다시 열어 주세요.');
+  open.onblocked = () => say('다른 탭에 열린 뷰어를 닫고 다시 열어 주세요.');
   db = await req(open);
   db.onversionchange = () => db.close();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

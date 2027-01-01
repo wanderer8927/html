@@ -631,4 +631,4 @@ const homeIcon = rec => rec && $('list')
   .querySelector(rec.folder && !$('list').querySelector(`[data-key="a${rec.id}"]`)
     ? `[data-key="f${rec.folder}"] .ico` : `[data-key="a${rec.id}"] .ico`)?.getBoundingClientRect();
 
-init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => alert('앱을 시작하지 못했습니다: ' + err.message));
+init().then(async () => { noticeViewer((await load()).length > 0); await updateApps(true); }).catch(err => say('앱을 시작하지 못했습니다: ' + err.message));

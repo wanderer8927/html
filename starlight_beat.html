@@ -48,6 +48,10 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
 <canvas id="cv"></canvas>
 <button id="pauseBtn" hidden aria-label="일시정지">❚❚</button>
 
+<div id="askBox" class="screen modal" hidden style="z-index:9"><div class="box">
+  <div id="askMsg" style="overflow-wrap:anywhere"></div><button id="askYes" style="background:#e11d48">삭제</button><button id="askNo">취소</button>
+</div></div>
+
 <div id="menu" class="screen"><div class="wrap">
   <h1>★ starlight beat</h1>
   <div class="sub">선에 노트가 닿는 순간 터치하세요. 여러 손가락을 쓸 수 있어요.</div>
@@ -74,7 +78,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 10px;borde
         <div class="opt"><label for="se">효과음 크기</label><input id="se" type="range" min="0" max="100" step="5"><output></output></div>
         <div class="opt"><label for="auto">자동 연주</label><input id="auto" type="checkbox" style="width:22px;height:22px"><span class="sub">구경용, 기록 안 됨</span></div>
         <div class="sub">전체 싱크는 모든 곡에, 곡별 싱크는 그 곡에만 더해져요. 결과에 "느림"이 많으면 값을 올리고, "빠름"이 많으면 내리세요.</div>
-        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.13</div>
+        <div class="sub" style="text-align:right;font-size:12px;margin-top:6px">v1.14</div>
       </div>
       <button class="go" id="start">플레이</button>
     </section>
@@ -580,6 +584,9 @@ const cache=new Map();
 const songId=()=>songs.find(s=>s.id===cfg.song)||songs[0];
 function chartOf(s,d){return makeChart(eventsFor(s,d),d,s.seed||1)}
 function level(notes){if(!notes.length)return 0;const span=notes[notes.length-1].t-notes[0].t||1;return clamp(Math.round(notes.length/span*5.5+2),1,35)}
+// 브라우저 팝업 대신 쓰는 확인 창
+const ask=m=>new Promise(done=>{$('askMsg').textContent=m;$('askBox').hidden=false;
+  const end=v=>{$('askBox').hidden=true;done(v)};$('askYes').onclick=()=>end(true);$('askNo').onclick=()=>end(false)});
 function renderMenu(){
   $('songs').replaceChildren(...songs.map(s=>{
     const b=document.createElement('button');b.className='song'+(s===songId()?' on':'');
@@ -587,7 +594,7 @@ function renderMenu(){
     n.textContent=s.name;i.textContent=s.info+(s.user&&s.bpm?` · ♩ ${bpmOf(s)}`:'');i.className='sub';t.append(n,i);b.append('♪',t);
     b.onclick=()=>{cfg.song=s.id;keep('sd-cfg',cfg);renderMenu()};
     if(s.user){const x=document.createElement('span');x.textContent='삭제';x.style.cssText='flex:none;color:#fb7185;padding:8px';
-      x.onclick=async e=>{e.stopPropagation();if(!confirm(`"${s.name}"을(를) 삭제할까요?`))return;
+      x.onclick=async e=>{e.stopPropagation();if(!await ask(`"${s.name}"을(를) 삭제할까요?`))return;
         try{await store.del('song:'+s.id)}catch{$('msg').textContent='삭제하지 못했어요.';return}
         songs=songs.filter(q=>q!==s);cache.delete(s.id);for(const d of DIFF)delete records[s.id+':'+d.id];keep('sd-rec',records);delete songSync[s.id];keep('sd-sync',songSync);delete songBeat[s.id];keep('sd-beat',songBeat);renderMenu()};
       b.append(x)}
