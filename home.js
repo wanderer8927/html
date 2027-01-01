@@ -36,6 +36,20 @@ for (const box of document.querySelectorAll('dialog')) {
   box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
 }
 
+// + → 설정: 이 기기의 시작 잠금 화면 켜고 끄기
+const lockOn = () => { try { return localStorage.getItem('hv-lock') !== 'off'; } catch { return true; } };
+function drawPrefs() {
+  const on = lockOn();
+  $('lockSet').setAttribute('aria-checked', on);
+  $('lockState').textContent = on ? '켬' : '끔';
+}
+$('prefs').onclick = () => { drawPrefs(); $('prefsBox').showModal(); };
+$('lockSet').onclick = () => {
+  try { localStorage.setItem('hv-lock', lockOn() ? 'off' : 'on'); }
+  catch { return say('이 기기에 설정을 저장하지 못했습니다.'); }
+  drawPrefs();
+};
+
 // 검색창 옆 + 버튼: 누르면 펼치고, 다른 곳이나 항목을 누르면 접음
 document.addEventListener('click', e => {
   const open = !!e.target.closest('#more') && !$('dock').classList.contains('open');
