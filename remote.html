@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="version" content="1.01">
+<meta name="version" content="1.02">
 <title>Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f2a44'/%3E%3Crect x='30' y='16' width='40' height='68' rx='9' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%2364d8cb'/%3E%3C/svg%3E">
 <style>
@@ -29,8 +29,8 @@ p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
 <button class="sub">주소로 직접 연결</button>
 </form>
 <p id="msg" role="status"></p>
-<p>자동 연결: 파일함에 토큰을 넣어 두고, 핸드폰 Remote 앱에도 토큰을 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
-<p>v1.01</p>
+<p>자동 연결: 뷰어(GitHub 연결)나 파일함이 GitHub에 연결돼 있으면 돼요. 핸드폰 Remote 앱에 토큰과 저장소를 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
+<p>v1.02</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -63,28 +63,42 @@ async function ticket() {
   link = phone.url + '/#t=' + ts + '.' + [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
   $('auto').hidden = false;
 }
-async function load(conf) {
+// 연결마다 그 저장소와 filebox를 차례로 보고, '시작' 상태인 핸드폰 정보를 고름
+async function load(confs) {
   phone = null; link = ''; $('auto').hidden = true;
-  try {
-    const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(conf.owner)}/${encodeURIComponent(conf.repo)}/contents/remote/phone.json`,
-      { cache: 'no-store', headers: { Authorization: 'Bearer ' + conf.token, Accept: 'application/vnd.github.raw+json' } });
-    if (res.status === 404) return state('핸드폰에서 보낸 정보가 아직 없어요. 핸드폰 Remote 앱에 토큰을 저장해 주세요.');
-    if (!res.ok) return state('GitHub에서 읽지 못했어요 (' + res.status + '). 파일함의 토큰을 확인해 주세요.');
-    const data = await res.json();
-    const url = (data.urls || []).find(u => PRIVATE.test(u));
-    if (!data.on) return state("핸드폰 Remote 앱에서 '시작'을 누른 뒤 다시 확인해 주세요.");
-    if (!url || !data.key) return state('핸드폰이 Wi-Fi에 연결되어 있는지 확인해 주세요.');
-    phone = { url, key: String(data.key) };
-    await ticket();
-    state('핸드폰을 찾았어요.');
-  } catch { state('인터넷 연결을 확인해 주세요.'); }
+  let found = null, error = 0, offline = false;
+  const seen = new Set();
+  for (const conf of confs) {
+    for (const repo of [conf.repo, 'filebox']) {
+      const id = `${conf.owner}/${repo} ${conf.token}`;
+      if (found?.on || seen.has(id)) continue;
+      seen.add(id);
+      try {
+        const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(conf.owner)}/${encodeURIComponent(repo)}/contents/remote/phone.json`,
+          { cache: 'no-store', headers: { Authorization: 'Bearer ' + conf.token, Accept: 'application/vnd.github.raw+json' } });
+        if (res.ok) { const data = await res.json(); if (!found || data.on) found = data; }
+        else if (res.status !== 404) error = res.status;
+      } catch { offline = true; }
+    }
+  }
+  if (!found) {
+    if (offline) return state('인터넷 연결을 확인해 주세요.');
+    if (error) return state('GitHub에서 읽지 못했어요 (' + error + '). 연결한 토큰을 확인해 주세요.');
+    return state('핸드폰에서 보낸 정보가 없어요. 핸드폰 앱의 저장소가 뷰어나 파일함에 연결한 저장소와 같은지 확인해 주세요.');
+  }
+  const url = (found.urls || []).find(u => PRIVATE.test(u));
+  if (!found.on) return state("핸드폰 Remote 앱에서 '시작'을 누른 뒤 다시 확인해 주세요.");
+  if (!url || !found.key) return state('핸드폰이 Wi-Fi에 연결되어 있는지 확인해 주세요.');
+  phone = { url, key: String(found.key) };
+  await ticket();
+  state('핸드폰을 찾았어요.');
 }
 addEventListener('message', e => {
   const m = e.data;
   if (e.source !== parent || !m || m.viewerRemote !== 1) return;
   clearTimeout(wait);
-  if (m.conf && m.conf.token) load(m.conf);
-  else state(m.stale ? '뷰어와 Remote 앱을 업데이트한 뒤 다시 열어 주세요.' : '파일함 앱에 토큰을 먼저 넣어 주세요.');
+  if (m.confs && m.confs.length) load(m.confs);
+  else state(m.stale ? '뷰어와 Remote 앱을 업데이트한 뒤 다시 열어 주세요.' : '뷰어나 파일함을 GitHub에 먼저 연결해 주세요.');
 });
 let wait;
 function check() {
