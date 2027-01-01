@@ -617,13 +617,9 @@ for (const b of $('themeRow').children) b.onclick = () => {
 };
 $('wallAuto').onclick = async () => { $('wallBox').close(); await setWall({ preset: wall.preset, auto: true }); };
 // 켜 둔 채로 시간이 지나거나 앱으로 돌아오면 다시 확인
-let wallDrawnAt = 0;
-const refreshWall = () => { if (wall.auto) { wallDrawnAt = Date.now(); applyWall(); } };
+const refreshWall = () => { if (wall.auto) applyWall(); };
 setInterval(refreshWall, 60000);
-// 돌아올 때 끊기지 않게, 하늘은 5분 넘게 안 그렸을 때만 화면이 뜬 뒤에 다시 그림
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && Date.now() - wallDrawnAt > 300000) setTimeout(refreshWall, 700);
-});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshWall(); });
 $('wallPhoto').onclick = () => {
   $('wallBox').close();
   pick($('wallPicker'), async f => setWall(await photoWall(f)));
