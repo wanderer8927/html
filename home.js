@@ -36,6 +36,8 @@ for (const box of document.querySelectorAll('dialog')) {
   box.addEventListener('click', e => { if (outside && isOut(e)) box.close(); outside = false; });
 }
 
+if (/Android/i.test(navigator.userAgent)) document.documentElement.dataset.os = 'android';
+
 // + → 설정: 이 기기의 시작 잠금 화면 켜고 끄기
 const lockOn = () => { try { return localStorage.getItem('hv-lock') !== 'off'; } catch { return true; } };
 function drawPrefs() {
