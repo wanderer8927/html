@@ -52,6 +52,7 @@ textarea{flex:1;min-height:80px;width:100%;resize:none;background:var(--card);bo
 #doc header+header button{padding:8px 6px;font-size:15px}
 #photos{display:flex;gap:8px;overflow-x:auto;flex:none;padding-top:10px}
 #photos div{position:relative;flex:none}
+#photos a.file{display:grid;place-items:center;width:96px;height:96px;padding:28px 6px 6px;overflow:hidden;border-radius:10px;background:var(--card);color:var(--blue);font-size:12px;text-align:center;overflow-wrap:anywhere;text-decoration:none}
 #photos img{display:block;width:96px;height:96px;object-fit:cover;border-radius:10px;background:var(--card);cursor:pointer}
 #photos button{position:absolute;top:2px;right:2px;width:26px;height:26px;padding:0;border-radius:50%;background:#000a;color:#fff;line-height:26px}
 #photos span{display:grid;place-items:center;width:96px;height:96px;border-radius:10px;background:var(--card);font-size:12px;color:var(--sub);text-align:center}
@@ -84,10 +85,10 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
 </div>
 <div class="page" id="doc" hidden>
   <header><button id="bBack">‹ 목록</button><h1 id="title"></h1><button id="bSave" class="fill">저장</button></header>
-  <header style="padding-top:0;justify-content:flex-end;flex-wrap:wrap"><button id="bName">이름 바꾸기</button><button id="bPhoto">사진 첨부</button><button id="bCopy">복사</button><button id="bDown">내려받기</button><button id="bDel" style="color:var(--red)">삭제</button></header>
+  <header style="padding-top:0;justify-content:flex-end;flex-wrap:wrap"><button id="bName">이름 바꾸기</button><button id="bPhoto">파일 첨부</button><button id="bCopy">복사</button><button id="bDown">내려받기</button><button id="bDel" style="color:var(--red)">삭제</button></header>
   <div id="dmsg" role="status" style="padding:0 16px 8px;font-size:13px;color:var(--sub)"></div>
   <main id="body"></main>
-  <input id="photoPick" type="file" accept="image/*" multiple hidden>
+  <input id="photoPick" type="file" multiple hidden>
 </div>
 <dialog id="dAsk"><form method="dialog">
   <div id="askMsg"></div><input type="text" id="askIn" autocomplete="off">
@@ -110,7 +111,7 @@ body.drag main{outline:3px dashed var(--blue);outline-offset:-8px}
   </details>
   <div id="smsg" style="font-size:13px;color:var(--red)"></div>
   <div class="row"><button id="bForget" style="color:var(--red);margin-right:auto">연결 해제</button><button id="bClose">닫기</button><button id="bConnect" class="fill">연결</button></div>
-  <div id="ver">v1.07</div>
+  <div id="ver">v1.08</div>
 </dialog>
 <script>
 'use strict';
@@ -236,28 +237,32 @@ $('askIn').onkeydown = e => {
   if (!e.isComposing) $('dAsk').close('ok');
 };
 
-/* ── 첨부 사진 ── 사진은 저장소의 attach/ 에 따로 올리고, 글 끝에 [사진:이름] 줄로 적어 둠 */
+/* ── 첨부 ── 저장소의 attach/ 에 따로 올리고, 글 끝에 [사진:아이디] 또는 [파일:아이디|원래 이름] 줄로 적어 둠 */
 const pend = new Map(), atts = new Map(), urls = new Map(); // 아직 못 올린 사진, 받아 둔 사진, 미리보기 주소
-const MARK = /^\[사진:(p-[\w-]+\.(?:jpg|png|gif|webp))\]$/;
+const MARK = /^\[(?:사진:(p-[\w-]+\.(?:jpg|png|gif|webp))|파일:(f-[\w-]+(?:\.[a-z0-9]{1,8})?\|.*))\]$/;
+// 첨부 항목은 '아이디' 또는 파일이면 '아이디|원래 이름'
+const idOf = a => a.split('|')[0], isFile = a => a.startsWith('f-'), nameOf = a => a.slice(a.indexOf('|') + 1);
 function parse(text) {
   const lines = text.split('\n'), photos = [];
   let end = lines.length;
   while (end) {
     const line = lines[end - 1].trim(), m = MARK.exec(line);
-    if (m) photos.unshift(m[1]);
+    if (m) photos.unshift(m[1] || m[2]);
     else if (line) break;
     end--;
   }
   return photos.length ? { body: lines.slice(0, end).join('\n'), photos } : { body: text, photos };
 }
-const join = (body, photos) => photos.length ? `${body}\n\n${photos.map(id => `[사진:${id}]`).join('\n')}` : body;
+const join = (body, photos) => photos.length ? `${body}\n\n${photos.map(a => `[${isFile(a) ? '파일' : '사진'}:${a}]`).join('\n')}` : body;
 const attPath = id => `/contents/attach/${id}`;
 async function photo(id) {
   let blob = pend.get(id) || atts.get(id);
   if (!blob) {
     blob = await gh(attPath(id), { raw: true });
-    atts.set(id, blob);
-    try { await store.put('att:' + id, blob); } catch (e) {}
+    if (blob.size <= CACHE_MAX || id.startsWith('p-')) {   // 큰 파일은 매번 받아 옴
+      atts.set(id, blob);
+      try { await store.put('att:' + id, blob); } catch (e) {}
+    }
   }
   return blob;
 }
@@ -307,12 +312,12 @@ async function textOf(f) {
 // 어느 글에도 남아 있지 않은 사진만 지움
 async function dropPhotos(ids) {
   if (!ids.length) return;
-  const left = new Set(ids);
+  const left = new Set(ids.map(idOf));
   const names = new Set([...list.map(f => f.name), ...drafts.keys()]);
   try {
     for (const name of names) {
       if (ext(name) !== 'txt') continue;
-      for (const id of parse(await textOf(list.find(f => f.name === name) || { name })).photos) left.delete(id);
+      for (const a of parse(await textOf(list.find(f => f.name === name) || { name })).photos) left.delete(idOf(a));
     }
     for (const id of left) {
       if (!pend.delete(id)) {
@@ -401,7 +406,7 @@ async function doSync() {
       if (!blobs.has(f.sha)) await keep(f.sha, await gh('/git/blobs/' + f.sha, { raw: true }));
     }
     await readMemos();
-    for (const f of list) if (MEMO.test(f.name)) for (const id of parse(texts.get(f.sha) || '').photos) await photo(id).catch(() => {});
+    for (const f of list) if (MEMO.test(f.name)) for (const a of parse(texts.get(f.sha) || '').photos) if (!isFile(a)) await photo(a).catch(() => {});
     const live = new Set(list.map(f => f.sha));      // 안 쓰는 저장본 정리
     for (const sha of [...blobs.keys()]) if (!live.has(sha)) { blobs.delete(sha); store.del('blob:' + sha).catch(() => {}); }
     say(conflicts ? `두 곳에서 고친 파일 ${conflicts}개는 '충돌 사본'으로 따로 올렸습니다.` : `최신 상태 · ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}`);
@@ -446,11 +451,16 @@ function render() {
       n.className = 'text'; n.replaceChildren(...linked(body)); n.hidden = !body.trim();
       m.textContent = `${on ? '✓ ' : ''}${memo[1]} ${memo[2]}:${memo[3]}${drafts.has(f.name) ? ' · 올리기 대기' : ''}`;
       b.replaceChildren(n, m);
-      if (photos.length) {
+      const pics = photos.filter(a => !isFile(a)), files = photos.filter(isFile);
+      if (pics.length) {
         const t = document.createElement('div'); t.className = 'thumbs';
-        t.append(...photos.slice(0, 4).map(picture));
-        m.textContent += ` · 사진 ${photos.length}장`;
+        t.append(...pics.slice(0, 4).map(picture));
+        m.textContent += ` · 사진 ${pics.length}장`;
         b.insertBefore(t, m);
+      }
+      if (files.length) {
+        m.textContent += ` · 파일 ${files.length}개`;
+        if (!body.trim()) { n.hidden = false; n.textContent = files.map(nameOf).join(', '); }
       }
       if (picked) b.setAttribute('aria-pressed', on);
     } else if (picked) {
@@ -512,29 +522,55 @@ function editor(text) {
 function drawPhotos() {
   const strip = $('photos');
   strip.hidden = !cur.photos.length;
-  strip.replaceChildren(...cur.photos.map(id => {
-    const box = document.createElement('div'), img = picture(id), x = document.createElement('button');
-    img.onclick = () => { if (img.src) { $('viewImg').src = img.src; $('dView').showModal(); } };
-    x.textContent = '×'; x.setAttribute('aria-label', '사진 빼기');
-    x.onclick = () => { cur.photos = cur.photos.filter(p => p !== id); markDirty(); drawPhotos(); };
-    box.append(img, x);
+  strip.replaceChildren(...cur.photos.map(a => {
+    const box = document.createElement('div'), x = document.createElement('button');
+    let item;
+    if (isFile(a)) {
+      item = document.createElement('a');
+      item.className = 'file'; item.textContent = nameOf(a); item.href = '#';
+      item.onclick = e => { e.preventDefault(); download(a); };
+    } else {
+      item = picture(a);
+      item.onclick = () => { if (item.src) { $('viewImg').src = item.src; $('dView').showModal(); } };
+    }
+    x.textContent = '×'; x.setAttribute('aria-label', '첨부 빼기');
+    x.onclick = () => { cur.photos = cur.photos.filter(p => p !== a); markDirty(); drawPhotos(); };
+    box.append(item, x);
     return box;
   }));
 }
 async function addPhotos(files) {
   const me = cur;
-  dsay('사진을 넣는 중…');
+  dsay('첨부하는 중…');
   for (const file of files) {
     try {
-      const { blob, type } = await shrink(file);
+      // 사진은 줄여서 올리고, 줄일 수 없거나 다른 파일이면 그대로 올림
+      let pic = null;
+      if (file.type.startsWith('image/') && file.type !== 'image/svg+xml') pic = await shrink(file).catch(() => null);
+      if (!pic && file.size > MAX) throw new Error(`${file.name}: ${fmt(MAX)}보다 큰 파일은 첨부할 수 없습니다.`);
       if (cur !== me) return;
-      const id = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${type}`;
+      const key = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const tail = /^[a-z0-9]{1,8}$/.test(ext(file.name)) ? '.' + ext(file.name) : '';
+      const id = pic ? `p-${key}.${pic.type}` : `f-${key}${tail}`;
+      const entry = pic ? id : `${id}|${file.name.replace(/[\r\n]/g, ' ')}`;
+      const blob = pic ? pic.blob : new Blob([await file.arrayBuffer()], { type: file.type });
       pend.set(id, blob);
       try { await store.put('pend:' + id, blob); } catch (e) {}
-      me.photos.push(id); me.added.push(id);
+      me.photos.push(entry); me.added.push(id);
       markDirty(); drawPhotos();
     } catch (e) { dsay(e.message, true); }
   }
+}
+function saveAs(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function download(entry) {
+  dsay('내려받는 중…');
+  try { saveAs(await photo(idOf(entry)), nameOf(entry)); dsay(cur?.dirty ? '저장하지 않은 수정이 있습니다.' : ''); }
+  catch (e) { dsay(e.offline ? '오프라인이라 아직 받아 두지 않은 파일은 열 수 없습니다.' : e.message, true); }
 }
 $('bPhoto').onclick = () => $('photoPick').click();
 $('photoPick').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length && cur?.text) addPhotos(f); };
@@ -612,7 +648,7 @@ async function saveNew() {
 async function save() {
   if (!cur || !cur.text || !cur.dirty) return;
   if (cur.isNew) return saveNew();
-  const me = cur, text = editorText(), gone = me.had.filter(id => !me.photos.includes(id));
+  const me = cur, text = editorText(), gone = me.had.filter(a => !me.photos.includes(a));
   me.added = []; me.had = [...me.photos];
   await syncing;
   const old = drafts.get(me.name), base = old ? old.base : me.sha;
@@ -702,10 +738,7 @@ $('bCopy').onclick = async () => {
   catch (e) { $('ed').select(); dsay('전체를 선택했습니다. 복사를 눌러 주세요.'); }
 };
 $('bDown').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(cur.text ? new Blob([$('ed').value]) : cur.blob);
-  a.download = cur.name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  saveAs(cur.text ? new Blob([$('ed').value]) : cur.blob, cur.name);
 };
 $('bDel').onclick = async () => {
   if (!await ask(MEMO.test(cur.name) ? '이 메모를 삭제할까요?' : `'${cur.name}' 파일을 삭제할까요?`, { ok: '삭제', danger: true })) return;
