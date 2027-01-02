@@ -655,25 +655,44 @@ init().then(async () => { noticeViewer((await load()).length > 0); await updateA
 
 // ── 안드로이드 뒤로가기: 폰 홈으로 나가지 않고 뷰어 안에서 한 단계씩 닫음 ──
 if (document.documentElement.dataset.os === 'android') {
-  const topDialog = () => $('ask').open ? $('ask') : document.querySelector('dialog[open]');
+  // 겹친 팝업은 나중에 연 것부터 닫도록 연 순서를 기억
+  const stack = [];
+  new MutationObserver(list => {
+    for (const { target } of list) {
+      if (target.tagName !== 'DIALOG') continue;
+      const i = stack.indexOf(target);
+      if (i >= 0) stack.splice(i, 1);
+      if (target.open) stack.push(target);
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  const topDialog = () => [...stack].reverse().find(d => d.open) || document.querySelector('dialog[open]');
   // 닫거나 돌아갈 것이 있는지
   const canStep = () => $('lock').hidden && !!(topDialog() || $('dock').classList.contains('open') ||
-    !$('panel').hidden || !$('folder').hidden || $('home').hidden);
+    !$('panel').hidden || !$('folder').hidden || $('home').hidden || $('search').value);
   // 이전 화면으로 한 단계
   const stepBack = () => {
     const box = topDialog();
-    if (box) box.close();
-    else if ($('dock').classList.contains('open')) {
+    if (box) {
+      if (box.id === 'menu' && !$('menuBack').hidden) $('menuBack').click(); // 메뉴의 안쪽 화면
+      else box.close();
+    } else if ($('dock').classList.contains('open')) {
       $('dock').classList.remove('open');
       $('more').setAttribute('aria-expanded', false);
     } else if (!$('panel').hidden) {
       if (picked) showPick(false, false);
       else if (editing) { editing = null; endEdit(); }
+      else if (noteFrom?.app === current && noteTrail.length <= noteFrom.steps) return noteBack();
       else if (noteTrail.length) setView(noteTrail.pop());
       else $('panel').hidden = true;
     } else if (!$('folder').hidden) {
       const up = $('folderList').querySelector('[data-key=back] button'); // 폴더 안의 폴더면 위 폴더로
       if (up) up.click(); else closeFolder();
+    } else if (!$('home').hidden) {
+      $('search').value = ''; // 검색 결과 → 전체 화면
+      $('search').dispatchEvent(new Event('input', { bubbles: true }));
+    } else if (current === 'record' && $('recordFind').value) {
+      $('recordFind').value = '';
+      drawRecord();
     } else return appBack();
   };
   // 누른 적 없이 만든 자리는 브라우저가 건너뛰어 바로 꺼지므로, 누를 때마다 돌아올 자리를 넉넉히 채워 둠

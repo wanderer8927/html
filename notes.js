@@ -57,7 +57,7 @@ async function openNotes(fileId) {
   const wanted = fileId && groups.find(g => g.fileId === fileId);
   if (wanted) groupId = wanted.id;
   else if (!fileId || !group()) groupId = ALL;
-  if ($('panel').hidden) noteTrail = [];
+  if ($('panel').hidden) { noteTrail = []; noteFrom = null; }
   $('panel').hidden = false;
   setView(view());
   if (waiting()) fetchReplies(); // 답이 온 항목의 '요청 중' 색을 풂
@@ -337,6 +337,7 @@ $('noteNow').onclick = async () => {
 };
 // 고른 노트의 앱을 뷰어의 탭으로 열기 (이미 열려 있으면 그 탭으로 이동)
 async function openNoteApp(g) {
+  const was = { open: !$('panel').hidden, home: !$('home').hidden, tab: current, group: groupId };
   const screen = g?.fileId === 'claude' ? openClaude : g?.fileId === 'record' ? openRecord : null;
   const rec = screen ? null : (await load()).find(r => r.id === g?.fileId);
   if (!screen && !rec) return say('앱을 찾지 못했습니다. 휴지통에 있는지 확인해 주세요.');
@@ -348,6 +349,17 @@ async function openNoteApp(g) {
     else run(rec);
   } finally { keepNotes = false; }
   await openNotes(screen ? g.fileId : rec.id); // 앱으로 옮겨가도 노트는 열린 채로
+  if (was.open && (was.home || was.tab !== current)) noteFrom = { ...was, app: current, steps: noteTrail.length };
+}
+let noteFrom = null; // 노트에서 앱을 열기 전의 화면
+async function noteBack() {
+  const from = noteFrom;
+  noteFrom = null;
+  if (!from.home && tabs.has(from.tab)) { current = from.tab; return show(); }
+  groupId = from.group;
+  keepNotes = true;
+  try { await home(true); } finally { keepNotes = false; }
+  drawNotes();
 }
 $('noteOpen').onclick = () => openNoteApp(group());
 $('noteAddApp').onclick = async () => {

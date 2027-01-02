@@ -283,11 +283,20 @@ function shim(initial, key) {
   Object.defineProperty(window, 'localStorage', { value: make(initial, true), configurable: true });
   Object.defineProperty(window, 'sessionStorage', { value: make({}, false), configurable: true });
   // 뷰어의 뒤로가기: 열린 창을 닫거나 앱이 정한 이전 화면(window.viewerBack)으로. 할 일이 없으면 뷰어가 처리
+  const opened = [];
+  new MutationObserver(list => {
+    for (const { target } of list) {
+      if (target.tagName !== 'DIALOG') continue;
+      const i = opened.indexOf(target);
+      if (i >= 0) opened.splice(i, 1);
+      if (target.open) opened.push(target);
+    }
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] });
   addEventListener('message', e => {
     if (e.source !== parent || !e.data || !e.data.viewerBack) return;
-    const box = [...document.querySelectorAll('dialog[open]')].pop();
+    const box = [...opened].reverse().find(d => d.open) || [...document.querySelectorAll('dialog[open]')].pop();
     let used = !!box;
-    if (box) box.close();
+    if (box) { if (box.dispatchEvent(new Event('viewerback', { cancelable: true }))) box.close(); }
     else try { used = !!(window.viewerBack && window.viewerBack()); } catch (err) { console.error(err); }
     parent.postMessage({ viewerBackDone: e.data.viewerBack, used }, '*');
   });
