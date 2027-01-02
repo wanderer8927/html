@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="version" content="1.09">
+<meta name="version" content="1.10">
 <title>Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f2a44'/%3E%3Crect x='30' y='16' width='40' height='68' rx='9' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%2364d8cb'/%3E%3C/svg%3E">
 <style>
@@ -40,7 +40,7 @@ p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
 <p id="state" role="status">연결 정보를 확인하는 중…</p>
 <button id="retry" type="button" class="sub">다시 확인</button>
 <p>뷰어(GitHub 연결)나 파일함이 GitHub에 연결돼 있으면 돼요. 핸드폰 Remote 앱에 토큰과 저장소를 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
-<p>v1.09</p>
+<p>v1.10</p>
 </main>
 <div id="session" hidden>
   <div id="area">
@@ -410,10 +410,11 @@ const point = e => {
 const live = (type, p) => send(`live ${type},${p.t},${clamp(p.x).toFixed(4)},${clamp(p.y).toFixed(4)}`);
 const area = $('area');
 // 좌우 가장자리는 그대로 전달해서 핸드폰이 뒤로 가기·엣지 패널을 스스로 구분함
-const edgeOf = p => p.y > 0.95 ? 'bottom' : p.y < 0.04 ? 'top' : '';
+const edgeOf = p => p.y > 0.91 ? 'bottom' : p.y < 0.04 ? 'top' : '';
 area.onpointerdown = e => {
   if (e.target.closest('.cover')) return;
   e.preventDefault();
+  if (touch && e.isPrimary) touch = null; // 끝남을 못 받은 이전 터치는 버림
   if (touch || !$('wait').hidden) return;
   area.setPointerCapture(e.pointerId);
   const p = point(e), edge = edgeOf(p);
@@ -443,7 +444,10 @@ const finish = e => {
   if (t.done) return;
   const p = point(e);
   if (!t.edge) return live('u', p);
-  if (t.edge === 'bottom' && p.y - t.first.y < -0.06) return send('key ' + (p.t - t.last.t > 300 ? 'recents' : 'home'));
+  // 아이패드가 터치를 중간에 가져가도(pointercancel), 그때까지 올라간 높이로 판단
+  const top = Math.min(p.y, ...(t.buffer || []).map(q => q.y));
+  if (t.edge === 'bottom' && top - t.first.y < -0.04) return send('key ' + (e.type === 'pointerup' && p.t - t.last.t > 300 ? 'recents' : 'home'));
+  if (e.type === 'pointercancel') return;
   t.buffer.forEach((q, i) => live(i ? 'm' : 'd', q)); live('u', p);
 };
 area.onpointerup = finish;
