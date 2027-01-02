@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="version" content="1.07">
+<meta name="version" content="1.08">
 <title>Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f2a44'/%3E%3Crect x='30' y='16' width='40' height='68' rx='9' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%2364d8cb'/%3E%3C/svg%3E">
 <style>
@@ -39,7 +39,7 @@ p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
 <p id="state" role="status">연결 정보를 확인하는 중…</p>
 <button id="retry" type="button" class="sub">다시 확인</button>
 <p>뷰어(GitHub 연결)나 파일함이 GitHub에 연결돼 있으면 돼요. 핸드폰 Remote 앱에 토큰과 저장소를 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
-<p>v1.07</p>
+<p>v1.08</p>
 </main>
 <div id="session" hidden>
   <div id="area">
@@ -154,17 +154,20 @@ async function connect() {
       $('screen').srcObject = e.streams[0] || new MediaStream([e.track]);
       $('screen').play().catch(() => {});
     };
-    dc.onopen = () => { retries = 0; };
+    dc.onopen = () => { retries = 0; if (canDirect) { direct = true; dc.send('direct'); } };
     dc.binaryType = 'arraybuffer';
     dc.onmessage = e => {
       if (mine !== turn) return;
-      if (typeof e.data !== 'string') return still(e.data, mine);
+      if (typeof e.data !== 'string') return new Uint8Array(e.data, 0, 1)[0] === 1 ? chunk(e.data, mine) : still(e.data, mine);
+      if (e.data.startsWith('pong ')) return pong(e.data);
+      if (e.data === 'direct failed') return fallback();
       if (e.data === 'standby on' || e.data === 'standby off') rest(e.data === 'standby on');
       if (e.data.startsWith('stats ')) return fromPhone(e.data);
-      if (e.data === 'capture off') slow(true);
+      if (e.data === 'capture off') { slow(true); reset(); }
       if (e.data === 'capture on') {
         slow(false);
         // 영상의 첫 화면이 오면 정지 화면을 걷어 냄
+        if (direct) send('direct');
         const v = $('screen'), done = () => { if (mine === turn && !off) { $('still').hidden = true; fit(); } };
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(done); else setTimeout(done, 500);
       }
@@ -222,7 +225,16 @@ function fromPhone(text) {
 setInterval(async () => {
   const peer = pc;
   if (!peer) return;
-  if (!$('still').hidden) { $('stat').textContent = '정지 화면 방식 (화면 공유 꺼짐)'; prev = null; return; }
+  send('ping ' + performance.now());
+  if (off) { $('stat').textContent = '정지 화면 방식 (화면 공유 꺼짐)'; prev = null; return; }
+  // 직접 영상이 5초 넘게 한 장도 안 그려지면 예전 방식으로
+  if (direct && !drawn && channel?.readyState === 'open' && ++waited >= 5) fallback();
+  if (direct && drawn) {
+    const c = $('still');
+    $('stat').textContent = `직접 영상 ${c.width}×${c.height} · ${frames}장 · ${(bytes * 8 / 1e6).toFixed(1)}Mbps · 총 지연 ${delayCount ? Math.round(delaySum / delayCount) : '-'} · 해독 ${Math.round(decodeSum / frames)} (ms)`;
+    frames = bytes = delaySum = delayCount = decodeSum = 0;
+    prev = null; return;
+  }
   const all = await peer.getStats().catch(() => null);
   if (!all || peer !== pc) return;
   let v, rtt = 0;
@@ -248,6 +260,7 @@ function close() {
   $('still').hidden = true;
   slow(false);
   rest(false);
+  reset(); direct = false; offset = null; bestRtt = 1e9;
   touch = null;
   prev = sent = null; phoneStat = ''; $('stat').textContent = '';
 }
@@ -266,6 +279,86 @@ function lost() {
 }
 const send = text => { if (channel?.readyState === 'open') channel.send(text); };
 function rest(on) { $('rest').hidden = !on; $('standby').textContent = on ? '해제' : '스탠바이'; }
+
+// ── 직접 영상: 핸드폰이 압축한 화면을 받자마자 풀어서 바로 그림 (WebCodecs) ──
+const canDirect = 'VideoDecoder' in window;
+let direct = false, decoder = null, parts = [], failures = 0;
+let offset = null, bestRtt = 1e9, frames = 0, bytes = 0, delaySum = 0, delayCount = 0, decodeSum = 0;
+const arrived = new Map();
+let drawn = false, waited = 0;
+function reset() {
+  if (decoder && decoder.state !== 'closed') decoder.close();
+  decoder = null; parts = []; arrived.clear(); drawn = false; waited = 0;
+  frames = bytes = delaySum = delayCount = decodeSum = 0;
+}
+// 직접 영상이 안 되는 기기는 예전 영상 방식으로 되돌림
+function fallback() {
+  reset(); direct = false; send('nodirect');
+  $('still').hidden = true; fit();
+}
+function broken() {
+  if (++failures >= 3) return fallback();
+  reset(); send('keyframe');
+}
+function chunk(data, mine) {
+  if (!direct) return;
+  const head = new DataView(data, 0, 10), flags = head.getUint8(1);
+  if (flags & 4) parts = [];
+  parts.push(new Uint8Array(data, 10));
+  if (!(flags & 2)) return;
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0; for (const p of parts) { all.set(p, at); at += p.length; }
+  parts = [];
+  const key = !!(flags & 1), time = Number(head.getBigInt64(2));
+  bytes += all.length;
+  try {
+    if (!decoder) {
+      if (!key) return;
+      const codec = codecOf(all);
+      if (!codec) return send('keyframe');
+      const made = new VideoDecoder({
+        output: frame => draw(frame, mine),
+        error: () => { if (decoder === made) broken(); },
+      });
+      made.configure({ codec, optimizeForLatency: true });
+      decoder = made;
+    }
+    // 풀기가 밀리면 건너뛰고 새 기준 화면부터
+    if (decoder.decodeQueueSize > 8) { reset(); return send('keyframe'); }
+    arrived.set(time, performance.now());
+    decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: time, data: all }));
+  } catch { broken(); }
+}
+// 기준 화면에 든 설정값(SPS)에서 코덱 이름을 만듦
+function codecOf(d) {
+  for (let i = 0; i + 6 < d.length && i < 200; i++)
+    if (d[i] === 0 && d[i + 1] === 0 && d[i + 2] === 1 && (d[i + 3] & 31) === 7)
+      return 'avc1.' + [d[i + 4], d[i + 5], d[i + 6]].map(b => b.toString(16).padStart(2, '0')).join('');
+  return '';
+}
+function draw(frame, mine) {
+  if (mine !== turn || !direct || off) return frame.close();
+  const c = $('still'), w = frame.displayWidth, h = frame.displayHeight;
+  const resized = c.hidden || c.width !== w || c.height !== h;
+  if (resized) { c.width = w; c.height = h; c.hidden = false; }
+  c.getContext('2d').drawImage(frame, 0, 0, w, h);
+  const now = performance.now(), got = arrived.get(frame.timestamp);
+  if (got !== undefined) { decodeSum += now - got; arrived.delete(frame.timestamp); }
+  if (offset !== null) {
+    const delay = now - (frame.timestamp / 1000 - offset);
+    if (delay > 0 && delay < 5000) { delaySum += delay; delayCount++; }
+  }
+  frames++; failures = 0; drawn = true;
+  frame.close();
+  if (resized) fit();
+}
+function pong(text) {
+  const [, sentAt, phoneTime] = text.split(' ');
+  const rtt = performance.now() - sentAt;
+  // 왕복이 가장 짧을 때의 값이 가장 정확함. 조금씩 낡게 해서 다시 맞춤
+  bestRtt *= 1.05;
+  if (rtt <= bestRtt) { bestRtt = rtt; offset = phoneTime / 1000 - (+sentAt + rtt / 2); }
+}
 
 // 화면 녹화가 꺼져 있으면 핸드폰이 보내는 정지 화면을 그림
 let off = false;
