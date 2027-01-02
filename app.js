@@ -291,6 +291,8 @@ function shim(initial, key) {
     else try { used = !!(window.viewerBack && window.viewerBack()); } catch (err) { console.error(err); }
     parent.postMessage({ viewerBackDone: e.data.viewerBack, used }, '*');
   });
+  // 뒤로가기 자리를 채울 수 있게 앱 안에서 누른 것을 알림
+  for (const type of ['pointerup', 'keydown']) addEventListener(type, () => parent.postMessage({ viewerTap: 1 }, '*'), true);
   // 페이지 안 이동(#) 링크
   addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href^="#"]');

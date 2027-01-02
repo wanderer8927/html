@@ -655,8 +655,6 @@ init().then(async () => { noticeViewer((await load()).length > 0); await updateA
 
 // ── 안드로이드 뒤로가기: 폰 홈으로 나가지 않고 뷰어 안에서 한 단계씩 닫음 ──
 if (document.documentElement.dataset.os === 'android') {
-  // 돌아올 자리를 하나 만들어 둠. 누른 적 없이 만든 자리는 브라우저가 건너뛰므로 누를 때 만듦
-  const guard = () => { if (!history.state?.back) history.pushState({ back: true }, ''); };
   const topDialog = () => $('ask').open ? $('ask') : document.querySelector('dialog[open]');
   // 닫거나 돌아갈 것이 있는지
   const canStep = () => $('lock').hidden && !!(topDialog() || $('dock').classList.contains('open') ||
@@ -676,9 +674,28 @@ if (document.documentElement.dataset.os === 'android') {
     } else if (!$('folder').hidden) {
       const up = $('folderList').querySelector('[data-key=back] button'); // 폴더 안의 폴더면 위 폴더로
       if (up) up.click(); else closeFolder();
-    } else appBack();
+    } else return appBack();
   };
-  addEventListener('pointerup', guard, true);
-  addEventListener('keydown', guard, true);
-  addEventListener('popstate', () => { if (canStep()) { guard(); stepBack(); } else history.back(); });
+  // 누른 적 없이 만든 자리는 브라우저가 건너뛰어 바로 꺼지므로, 누를 때마다 돌아올 자리를 넉넉히 채워 둠
+  // (뒤로가기를 눌렀을 때는 새로 만들지 않고 하나씩 씀). 돌아갈 것이 없으면 남은 자리를 치워 한 번에 나가게 함
+  const depth = () => history.state?.depth || 0;
+  let draining = false, timer = 0;
+  const drain = () => { if (depth() && !draining) { draining = true; history.go(-depth()); } };
+  const refill = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { // 누른 것이 화면에 반영된 뒤에 판단
+      if (draining) return;
+      if (!canStep()) return drain();
+      for (let d = depth() + 1; d <= 6; d++) history.pushState({ depth: d }, '');
+    }, 300);
+  };
+  addEventListener('pointerup', refill, true);
+  addEventListener('keydown', refill, true);
+  addEventListener('message', e => { if (e.data?.viewerTap) refill(); }); // 앱 안에서 누른 것
+  addEventListener('popstate', async () => {
+    if (draining) { draining = false; return; }
+    if (!canStep()) return depth() ? drain() : history.back();
+    await stepBack();
+    setTimeout(() => { if (!canStep()) drain(); }, 100);
+  });
 }
