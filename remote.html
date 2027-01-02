@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="version" content="1.04">
+<meta name="version" content="1.05">
 <title>Remote</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%231f2a44'/%3E%3Crect x='30' y='16' width='40' height='68' rx='9' fill='none' stroke='white' stroke-width='6'/%3E%3Ccircle cx='50' cy='50' r='8' fill='%2364d8cb'/%3E%3C/svg%3E">
 <style>
@@ -20,7 +20,9 @@ p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
 #session{position:fixed;inset:0;display:flex;background:#000;color:#fff;overscroll-behavior:none}
 #area{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;margin:0 0 22px;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#screen{pointer-events:none;background:#000}
+#screen,#still{position:absolute;pointer-events:none;background:#000}
+#note{position:absolute;left:8px;right:8px;top:6px;text-align:center;font-size:13px;color:#ffb454;background:#000c;pointer-events:none}
+#side #share{background:#ffb454;color:#000;height:64px;line-height:1.3}
 #side{width:76px;display:flex;flex-direction:column;gap:10px;padding:10px 8px 26px;box-sizing:border-box}
 #side button{background:#1c2233;font-size:14px;padding:0;height:52px;flex:none}
 #side .gap{flex:1}
@@ -36,17 +38,20 @@ p{margin:0;font-size:14px;opacity:.7;line-height:1.6}
 <p id="state" role="status">연결 정보를 확인하는 중…</p>
 <button id="retry" type="button" class="sub">다시 확인</button>
 <p>뷰어(GitHub 연결)나 파일함이 GitHub에 연결돼 있으면 돼요. 핸드폰 Remote 앱에 토큰과 저장소를 저장한 뒤 '시작'을 눌러요. 두 기기는 같은 Wi-Fi여야 해요.</p>
-<p>v1.04</p>
+<p>v1.05</p>
 </main>
 <div id="session" hidden>
   <div id="area">
     <video id="screen" autoplay muted playsinline></video>
+    <canvas id="still" hidden></canvas>
+    <div id="note" hidden>화면 공유가 꺼져 있어 느리게 보여요</div>
     <div id="wait">연결하는 중…</div>
     <div id="rest" class="cover" hidden><div>스탠바이 중이에요</div><button id="wake" type="button">스탠바이 해제</button></div>
   </div>
   <nav id="side">
     <button id="exit" type="button">나가기</button>
     <button id="standby" type="button">스탠바이</button>
+    <button id="share" type="button" hidden>화면 공유<br>켜기</button>
     <div class="gap"></div>
     <button type="button" data-key="notifications">알림</button>
     <button type="button" data-key="recents">최근 앱</button>
@@ -148,7 +153,19 @@ async function connect() {
       $('screen').play().catch(() => {});
     };
     dc.onopen = () => { retries = 0; };
-    dc.onmessage = e => { if (e.data === 'standby on' || e.data === 'standby off') rest(e.data === 'standby on'); };
+    dc.binaryType = 'arraybuffer';
+    dc.onmessage = e => {
+      if (mine !== turn) return;
+      if (typeof e.data !== 'string') return still(e.data, mine);
+      if (e.data === 'standby on' || e.data === 'standby off') rest(e.data === 'standby on');
+      if (e.data === 'capture off') slow(true);
+      if (e.data === 'capture on') {
+        slow(false);
+        // 영상의 첫 화면이 오면 정지 화면을 걷어 냄
+        const v = $('screen'), done = () => { if (mine === turn && !off) { $('still').hidden = true; fit(); } };
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(done); else setTimeout(done, 500);
+      }
+    };
     dc.onclose = () => { if (mine === turn) lost(); };
     peer.onconnectionstatechange = () => {
       if (mine !== turn) return;
@@ -156,7 +173,10 @@ async function connect() {
       if (peer.connectionState === 'disconnected')
         setTimeout(() => { if (mine === turn && peer.connectionState !== 'connected') lost(); }, 4000);
     };
-    await peer.setLocalDescription(await peer.createOffer());
+    const offer = await peer.createOffer();
+    // 지연 없이 바로 그리라는 핸드폰의 신호를 받을 수 있게 함
+    try { await peer.setLocalDescription({ type: 'offer', sdp: lowDelay(offer.sdp) }); }
+    catch { await peer.setLocalDescription(offer); }
     await new Promise(done => {
       if (peer.iceGatheringState === 'complete') return done();
       peer.addEventListener('icegatheringstatechange', () => { if (peer.iceGatheringState === 'complete') done(); });
@@ -175,7 +195,7 @@ async function connect() {
       const answer = await res.json().catch(() => null);
       if (!answer || answer.id !== id || answer.mac !== await sign(`answer\n${id}\n${answer.sdp}`)) continue;
       if (mine !== turn) return;
-      if (!answer.sdp) throw new Error("핸드폰의 화면 공유가 꺼져 있어요. Remote 앱에서 '시작'을 눌러 주세요.");
+      if (!answer.sdp) throw new Error("핸드폰에서 연결을 만들지 못했어요. Remote 앱을 다시 열고 시도해 주세요.");
       await peer.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
       setTimeout(() => {
         if (mine === turn && dc.readyState !== 'open') leave('연결하지 못했어요. 두 기기가 같은 Wi-Fi나 핫스팟인지 확인해 주세요.');
@@ -187,10 +207,19 @@ async function connect() {
     if (mine === turn) leave(e instanceof TypeError ? '인터넷 연결을 확인해 주세요.' : e.message);
   }
 }
+function lowDelay(sdp) {
+  const name = 'http://www.webrtc.org/experiments/rtp-hdrext/playout-delay';
+  if (sdp.includes(name)) return sdp;
+  const used = new Set([...sdp.matchAll(/^a=extmap:(\d+)/gm)].map(m => +m[1]));
+  let id = 1; while (used.has(id)) id++;
+  return id > 14 ? sdp : sdp.replace(/(m=video[^\n]*\n(?:c=[^\n]*\n)?)/, `$1a=extmap:${id} ${name}\r\n`);
+}
 function close() {
   const old = pc; pc = null; channel = null;
   old?.close();
   $('screen').srcObject = null;
+  $('still').hidden = true;
+  slow(false);
   rest(false);
   touch = null;
 }
@@ -210,6 +239,22 @@ function lost() {
 const send = text => { if (channel?.readyState === 'open') channel.send(text); };
 function rest(on) { $('rest').hidden = !on; $('standby').textContent = on ? '해제' : '스탠바이'; }
 
+// 화면 녹화가 꺼져 있으면 핸드폰이 보내는 정지 화면을 그림
+let off = false;
+function slow(on) { off = on; $('note').hidden = !on; $('share').hidden = !on; }
+async function still(data, mine) {
+  const image = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
+  if (mine === turn && off) {
+    const c = $('still');
+    if (c.width !== image.width || c.height !== image.height) { c.width = image.width; c.height = image.height; }
+    c.getContext('2d').drawImage(image, 0, 0);
+    c.hidden = false;
+    fit();
+  }
+  image.close();
+}
+$('share').onclick = () => send('share');
+
 $('auto').onclick = () => { retries = 0; connect(); };
 $('retry').onclick = check;
 $('exit').onclick = () => { leave(); check(); };
@@ -218,13 +263,16 @@ $('wake').onclick = () => send('standby off');
 for (const b of document.querySelectorAll('[data-key]')) b.onclick = () => send('key ' + b.dataset.key);
 
 // ── 화면 크기: 남는 자리에 핸드폰 비율대로 꽉 차게 ──
+const shown = () => $('still').hidden ? $('screen') : $('still');
 function fit() {
-  const v = $('screen'), area = $('area');
-  if (!v.videoWidth) return;
-  const scale = Math.min(area.clientWidth / v.videoWidth, area.clientHeight / v.videoHeight);
-  v.style.width = Math.floor(v.videoWidth * scale) + 'px';
-  v.style.height = Math.floor(v.videoHeight * scale) + 'px';
-  $('wait').hidden = true;
+  const area = $('area');
+  for (const [el, w, h] of [[$('screen'), $('screen').videoWidth, $('screen').videoHeight], [$('still'), $('still').width, $('still').height]]) {
+    if (!w || (el.id === 'still' && el.hidden)) continue;
+    const scale = Math.min(area.clientWidth / w, area.clientHeight / h);
+    el.style.width = Math.floor(w * scale) + 'px';
+    el.style.height = Math.floor(h * scale) + 'px';
+    $('wait').hidden = true;
+  }
 }
 $('screen').onresize = fit;
 $('screen').onloadedmetadata = fit;
@@ -234,7 +282,7 @@ addEventListener('resize', fit);
 let touch = null;
 const clamp = v => Math.max(0, Math.min(1, v));
 const point = e => {
-  const r = $('screen').getBoundingClientRect();
+  const r = shown().getBoundingClientRect();
   return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, px: e.clientX, py: e.clientY, t: Math.round(e.timeStamp) };
 };
 const live = (type, p) => send(`live ${type},${p.t},${clamp(p.x).toFixed(4)},${clamp(p.y).toFixed(4)}`);
